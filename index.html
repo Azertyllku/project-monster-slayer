@@ -4,19 +4,23 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Manoir du Chasseur</title>
-    <style>html,body{color:#f3e6d0;background:#10080c;min-height:100%;margin:0}body{font-family:Palatino,Georgia,serif}.title{box-sizing:border-box;flex-direction:column;justify-content:center;gap:16px;max-width:880px;min-height:100dvh;margin:0 auto;padding:28px 22px 40px;display:flex}.kicker{letter-spacing:.28em;text-transform:uppercase;color:#e2b15a;font-family:Courier New,monospace;font-size:11px}h1{margin:0;font-size:clamp(44px,9vw,84px);line-height:.9}p{max-width:38rem;margin:0;line-height:1.5}button{color:#f3e6d0;cursor:pointer;background:#6e1d2a;border:1px solid #e2b15a;align-self:flex-start;min-height:52px;padding:14px 22px;font:18px Palatino,Georgia,serif}ul{color:#b7a898;margin:0;padding:0;font-family:Courier New,monospace;font-size:13px;list-style:none}#game-root{touch-action:none;width:100%;height:100dvh}#game-root canvas{image-rendering:pixelated}</style>
-    <script type="module" crossorigin src="./assets/index-ulk1zjcy.js"></script>
+    <style>html,body{color:#f3e6d0;background:#10080c;min-height:100%;margin:0}body{font-family:Palatino,Georgia,serif}.title{box-sizing:border-box;background:radial-gradient(42% 36% at 18% 70%,#e2b15a14,#0000 70%),radial-gradient(50% 40% at 80% 20%,#6e1d2a47,#0000 60%);grid-template-columns:minmax(240px,340px) minmax(280px,1fr);align-items:center;gap:56px;max-width:980px;min-height:100dvh;margin:0 auto;padding:32px 28px;display:grid}.dais{background:repeating-linear-gradient(#5a34208c 0 11px,#2a1810e6 11px 13px);justify-content:center;align-items:flex-end;gap:6px;height:240px;padding:0 18px 22px;display:flex;position:relative;overflow:hidden;box-shadow:inset 0 0 0 1px #e2b15a47,0 18px 40px #00000059}.dais:after{content:"";background:#1a0e0a;height:18px;position:absolute;inset:auto 0 0}.fig{z-index:1;image-rendering:pixelated;filter:drop-shadow(0 8px #00000073);background-repeat:no-repeat;display:block;position:relative}.hero{background:url(./assets/hero-walk.png) 0 0/448px 448px no-repeat;width:112px;height:112px;margin-bottom:4px;animation:.7s both arrive}.ghost{background:url(./assets/ghost.png) 0 0/336px 336px no-repeat;width:84px;height:84px;margin-bottom:10px;animation:.7s both arrive,3.2s ease-in-out .7s infinite float}.wolf{background:url(./assets/wolf.png) 0 0/384px 384px no-repeat;width:96px;height:96px;animation:.8s 80ms both arrive}.copy{flex-direction:column;align-items:flex-start;gap:16px;display:flex}.kicker{letter-spacing:.28em;text-transform:uppercase;color:#e2b15a;margin:0;font-family:Courier New,monospace;font-size:11px}h1{letter-spacing:-.03em;margin:0;font-size:clamp(40px,6vw,68px);font-weight:500;line-height:.92}p{margin:0}.lede{color:#cbbba6;max-width:28rem;font-size:16px;line-height:1.45}button{color:#f3e6d0;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;background:0 0;border:1px solid #e2b15a;min-height:48px;margin-top:6px;padding:12px 28px;font:18px Palatino,Georgia,serif}button:hover{color:#1a0e0a;background:#e2b15a}.hint{color:#8f8176;font-family:Courier New,monospace;font-size:12px}.hint kbd{color:#f3e6d0;margin-right:6px}.hint kbd:not(:first-child){margin-left:14px}#game-root{touch-action:none;width:100%;height:100dvh}#game-root canvas{image-rendering:pixelated}@keyframes arrive{0%{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}@keyframes float{50%{transform:translateY(-7px)}}@media (width<=760px){.title{grid-template-columns:1fr;gap:28px;padding:24px 18px 36px}.dais{height:200px}}@media (prefers-reduced-motion:reduce){.fig{animation:none}}</style>
+    <script type="module" crossorigin src="./assets/index-LsI-xezT.js"></script>
   </head>
   <body>
     <main class="title" id="title">
-      <div class="kicker">Action · vue du dessus</div>
-      <h1>Manoir du Chasseur</h1>
-      <p>ZQSD ou flèches pour marcher, Espace pour frapper, E pour changer d'arme. Videz le manoir pour ouvrir la porte de l'est.</p>
-      <button id="play" type="button">Entrer dans le manoir</button>
-      <ul>
-        <li>Z Q S D / flèches — huit directions</li>
-        <li>Espace — attaquer · E ou 1 / 2 — épée ou arbalète</li>
-      </ul>
+      <div class="dais" aria-hidden="true">
+        <i class="fig ghost"></i>
+        <i class="fig hero"></i>
+        <i class="fig wolf"></i>
+      </div>
+      <div class="copy">
+        <p class="kicker">Action · vue du dessus</p>
+        <h1>Manoir du Chasseur</h1>
+        <p class="lede">Videz les salles. La porte de l'est ne s'ouvre qu'ensuite.</p>
+        <button id="play" type="button">Entrer</button>
+        <p class="hint"><kbd>ZQSD</kbd> marcher <kbd>Espace</kbd> frapper <kbd>E</kbd> changer d'arme</p>
+      </div>
     </main>
     <div id="game-root" hidden></div>
   </body>
