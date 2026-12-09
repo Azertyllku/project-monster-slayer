@@ -7,6 +7,7 @@ const host = document.getElementById("game-root");
 
 play?.addEventListener("click", () => {
   unlockAudio();
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   if (title) title.hidden = true;
   if (!host) return;
   host.hidden = false;

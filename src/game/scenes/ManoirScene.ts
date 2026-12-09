@@ -35,7 +35,7 @@ export class ManoirScene extends Phaser.Scene {
   private foes: Foe[] = [];
   private bolts!: Phaser.Physics.Arcade.Group;
   private slashes!: Phaser.GameObjects.Group;
-  private keys = new Map<string, Phaser.Input.Keyboard.Key>();
+  private pressed = new Set<string>();
   private forced: Set<string> | null = null;
   private attackHeld = false;
   private cycleHeld = false;
@@ -183,6 +183,9 @@ export class ManoirScene extends Phaser.Scene {
     this.buildTouch();
     this.startedAt = this.time.now;
     this.installProbe();
+    const canvas = this.game.canvas;
+    canvas.tabIndex = 0;
+    canvas.focus();
     this.say("Éliminez les monstres. La porte de l'est s'ouvrira.");
   }
 
@@ -204,42 +207,44 @@ export class ManoirScene extends Phaser.Scene {
   }
 
   private bindKeys() {
-    const kb = this.input.keyboard;
-    if (!kb) return;
-    for (const code of [
-      "KeyW",
-      "KeyA",
-      "KeyS",
-      "KeyD",
-      "KeyZ",
-      "KeyQ",
-      "KeyE",
+    const block = new Set([
       "ArrowUp",
       "ArrowDown",
       "ArrowLeft",
       "ArrowRight",
       "Space",
-      "Digit1",
-      "Digit2",
-      "Escape",
-    ]) {
-      this.keys.set(code, kb.addKey(code));
-    }
-    const onEsc = () => {
-      if (this.mode === "play") this.mode = "paused";
-      else if (this.mode === "paused") this.mode = "play";
-      this.drawOverlay();
+    ]);
+    const onDown = (event: KeyboardEvent) => {
+      this.pressed.add(event.code);
+      if (block.has(event.code)) event.preventDefault();
+      if (event.code === "Escape") {
+        if (this.mode === "play") this.mode = "paused";
+        else if (this.mode === "paused") this.mode = "play";
+        this.drawOverlay();
+      }
     };
-    kb.on("keydown-ESC", onEsc);
-    this.events.once("shutdown", () => kb.off("keydown-ESC", onEsc));
+    const onUp = (event: KeyboardEvent) => {
+      this.pressed.delete(event.code);
+    };
+    const onBlur = () => this.pressed.clear();
+    window.addEventListener("keydown", onDown);
+    window.addEventListener("keyup", onUp);
+    window.addEventListener("blur", onBlur);
+    this.events.once("shutdown", () => {
+      window.removeEventListener("keydown", onDown);
+      window.removeEventListener("keyup", onUp);
+      window.removeEventListener("blur", onBlur);
+      this.pressed.clear();
+    });
     this.input.on("pointerdown", () => {
+      this.game.canvas.focus();
       if (this.mode === "dead" || this.mode === "won") this.scene.restart();
     });
   }
 
   private held(code: string) {
     if (this.forced) return this.forced.has(code);
-    return this.keys.get(code)?.isDown ?? false;
+    return this.pressed.has(code);
   }
 
   private readMove(dt: number) {
@@ -773,14 +778,14 @@ export class ManoirScene extends Phaser.Scene {
         return Math.hypot(body.velocity.x, body.velocity.y);
       },
       setKeys: (codes: string[]) => {
-        scene.forced = new Set(codes);
+        scene.forced = codes.length ? new Set(codes) : null;
       },
       setSteer: () => {},
     };
     window.__controlsTest = probe;
     this.events.once("shutdown", () => {
       if (window.__controlsTest === probe) delete window.__controlsTest;
-      scene.keys.clear();
+      this.pressed.clear();
     });
   }
 }

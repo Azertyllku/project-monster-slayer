@@ -7,26 +7,60 @@
     <style>
       html, body { margin: 0; min-height: 100%; background: #10080c; color: #f3e6d0; }
       body { font-family: Palatino, Georgia, serif; }
-      .title { box-sizing: border-box; min-height: 100dvh; max-width: 880px; margin: 0 auto; padding: 28px 22px 40px; display: flex; flex-direction: column; justify-content: center; gap: 16px; }
-      .kicker { letter-spacing: 0.28em; text-transform: uppercase; font-size: 11px; color: #e2b15a; font-family: "Courier New", monospace; }
-      h1 { margin: 0; font-size: clamp(44px, 9vw, 84px); line-height: 0.9; }
-      p { margin: 0; max-width: 38rem; line-height: 1.5; }
-      button { align-self: flex-start; border: 1px solid #e2b15a; background: #6e1d2a; color: #f3e6d0; font: 18px Palatino, Georgia, serif; padding: 14px 22px; min-height: 52px; cursor: pointer; }
-      ul { margin: 0; padding: 0; list-style: none; color: #b7a898; font-family: "Courier New", monospace; font-size: 13px; }
+      .title {
+        box-sizing: border-box; min-height: 100dvh; max-width: 980px; margin: 0 auto;
+        padding: 32px 28px; display: grid; grid-template-columns: minmax(240px, 340px) minmax(280px, 1fr);
+        align-items: center; gap: 56px;
+        background:
+          radial-gradient(ellipse 42% 36% at 18% 70%, rgba(226, 177, 90, 0.08), transparent 70%),
+          radial-gradient(ellipse 50% 40% at 80% 20%, rgba(110, 29, 42, 0.28), transparent 60%);
+      }
+      .dais {
+        position: relative; height: 240px; display: flex; align-items: flex-end; justify-content: center;
+        gap: 6px; padding: 0 18px 22px; overflow: hidden;
+        background: repeating-linear-gradient(to bottom, rgba(90, 52, 32, 0.55) 0 11px, rgba(42, 24, 16, 0.9) 11px 13px);
+        box-shadow: inset 0 0 0 1px rgba(226, 177, 90, 0.28), 0 18px 40px rgba(0, 0, 0, 0.35);
+      }
+      .dais::after { content: ""; position: absolute; inset: auto 0 0; height: 18px; background: #1a0e0a; }
+      .fig { position: relative; z-index: 1; display: block; background-repeat: no-repeat; image-rendering: pixelated; filter: drop-shadow(0 8px 0 rgba(0,0,0,.45)); }
+      .hero { width: 112px; height: 112px; margin-bottom: 4px; background: url("./assets/hero-walk.png") 0 0 / 448px 448px no-repeat; animation: arrive .7s ease both; }
+      .ghost { width: 84px; height: 84px; margin-bottom: 10px; background: url("./assets/ghost.png") 0 0 / 336px 336px no-repeat; animation: arrive .7s ease both, float 3.2s ease-in-out .7s infinite; }
+      .wolf { width: 96px; height: 96px; background: url("./assets/wolf.png") 0 0 / 384px 384px no-repeat; animation: arrive .8s ease .08s both; }
+      .copy { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+      .kicker { margin: 0; letter-spacing: .28em; text-transform: uppercase; font-size: 11px; color: #e2b15a; font-family: "Courier New", monospace; }
+      h1 { margin: 0; font-weight: 500; font-size: clamp(40px, 6vw, 68px); line-height: .92; letter-spacing: -.03em; }
+      p { margin: 0; }
+      .lede { max-width: 28rem; font-size: 16px; line-height: 1.45; color: #cbbba6; }
+      button { margin-top: 6px; border: 1px solid #e2b15a; background: transparent; color: #f3e6d0; font: 18px Palatino, Georgia, serif; letter-spacing: .12em; text-transform: uppercase; padding: 12px 28px; min-height: 48px; cursor: pointer; }
+      button:hover { background: #e2b15a; color: #1a0e0a; }
+      .hint { color: #8f8176; font-family: "Courier New", monospace; font-size: 12px; }
+      .hint kbd { color: #f3e6d0; margin-right: 6px; }
+      .hint kbd:not(:first-child) { margin-left: 14px; }
       #game-root { width: 100%; height: 100dvh; touch-action: none; }
       #game-root canvas { image-rendering: pixelated; }
+      @keyframes arrive { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+      @keyframes float { 50% { transform: translateY(-7px); } }
+      @media (max-width: 760px) {
+        .title { grid-template-columns: 1fr; gap: 28px; padding: 24px 18px 36px; }
+        .dais { height: 200px; }
+      }
+      @media (prefers-reduced-motion: reduce) { .fig { animation: none; } }
     </style>
   </head>
   <body>
     <main class="title" id="title">
-      <div class="kicker">Action · vue du dessus</div>
-      <h1>Manoir du Chasseur</h1>
-      <p>ZQSD ou flèches pour marcher, Espace pour frapper, E pour changer d'arme. Videz le manoir pour ouvrir la porte de l'est.</p>
-      <button id="play" type="button">Entrer dans le manoir</button>
-      <ul>
-        <li>Z Q S D / flèches — huit directions</li>
-        <li>Espace — attaquer · E ou 1 / 2 — épée ou arbalète</li>
-      </ul>
+      <div class="dais" aria-hidden="true">
+        <i class="fig ghost"></i>
+        <i class="fig hero"></i>
+        <i class="fig wolf"></i>
+      </div>
+      <div class="copy">
+        <p class="kicker">Action · vue du dessus</p>
+        <h1>Manoir du Chasseur</h1>
+        <p class="lede">Videz les salles. La porte de l'est ne s'ouvre qu'ensuite.</p>
+        <button id="play" type="button">Entrer</button>
+        <p class="hint"><kbd>ZQSD</kbd> marcher <kbd>Espace</kbd> frapper <kbd>E</kbd> changer d'arme</p>
+      </div>
     </main>
     <div id="game-root" hidden></div>
     <script type="module" src="/src/main.ts"></script>
