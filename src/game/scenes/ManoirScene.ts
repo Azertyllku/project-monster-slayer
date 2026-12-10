@@ -15,6 +15,9 @@ type Foe = {
   vx: number;
   vy: number;
   hurt: number;
+  attack: "idle" | "windup" | "strike" | "recover";
+  attackT: number;
+  cooldown: number;
 };
 
 const DIRS = [
@@ -41,7 +44,11 @@ export class ManoirScene extends Phaser.Scene {
   private cycleHeld = false;
   private facing = 0;
   private attacking = false;
+  private swingCd = 0;
   private didHit = false;
+  private vx = 0;
+  private vy = 0;
+  private shadow!: Phaser.GameObjects.Ellipse;
   private quarters = MAX_Q;
   private iframes = 0;
   private weapon: Weapon = "sword";
@@ -111,23 +118,36 @@ export class ManoirScene extends Phaser.Scene {
     let spawnY = TILE * 2;
     const foeCells: Cell[] = [];
 
+    const blocked = new Set(
+      map.cells.filter((c) => c.kind === "wall" || c.kind === "exit").map((c) => `${c.x},${c.y}`),
+    );
+    const shade = this.add.graphics();
+    shade.fillStyle(0x050308, 0.42);
+    shade.setDepth(1);
+
     for (const cell of map.cells) {
       const cx = cell.x * TILE + TILE / 2;
       const cy = cell.y * TILE + TILE / 2;
       if (cell.kind === "wall") {
         const wall = this.walls.create(cx, cy, "tiles", cell.floor) as Phaser.Physics.Arcade.Sprite;
-        wall.setDepth(cy);
+        wall.setVisible(false);
         wall.refreshBody();
+        this.add.image(cx, cy, "tiles", cell.floor).setDepth(cy + 30);
         continue;
       }
       this.add.image(cx, cy, "tiles", cell.floor).setDepth(0);
+      if (blocked.has(`${cell.x},${cell.y - 1}`)) {
+        shade.fillRect(cell.x * TILE, cell.y * TILE, TILE, 10);
+      }
       if (cell.kind === "door") {
-        this.add.image(cx, cy, "tiles", 6).setDepth(cy - 8);
+        this.add.image(cx, cy, "tiles", 6).setDepth(cy + 30);
       }
       if (cell.kind === "exit") {
         const door = this.walls.create(cx, cy, "tiles", 6) as Phaser.Physics.Arcade.Sprite;
-        door.setDepth(cy);
+        door.setVisible(false);
         door.refreshBody();
+        const face = this.add.image(cx, cy, "tiles", 6).setDepth(cy + 30);
+        door.setData("face", face);
         this.exitBodies.push(door);
         const zone = this.add.zone(cx, cy, TILE, TILE);
         this.exitZones.push(zone);
@@ -142,14 +162,17 @@ export class ManoirScene extends Phaser.Scene {
       if (cell.kind === "bow") this.spawnPickup(cx, cy, "bow");
     }
 
-    this.placeCandles(map.cells);
+    this.placeCandles(map.cells, blocked);
+    this.addVignette();
 
     this.player = this.physics.add.sprite(spawnX, spawnY, "hero-walk", 0);
-    this.player.setScale(0.62);
-    this.player.setOrigin(0.5, 0.82);
-    this.fitBody(this.player, 96, 28, 18);
+    this.player.setScale(0.76);
+    this.player.setOrigin(0.5, 0.84);
+    this.fitBody(this.player, 96, 26, 16);
     this.player.setCollideWorldBounds(true);
     this.player.setDepth(spawnY);
+    this.shadow = this.add.ellipse(spawnX, spawnY + 4, 26, 9, 0x000000, 0.5);
+    this.shadow.setDepth(spawnY - 1);
 
     for (const sprite of this.pickups) {
       this.physics.add.overlap(this.player, sprite, () => this.takePickup(sprite));
@@ -173,7 +196,7 @@ export class ManoirScene extends Phaser.Scene {
     });
 
     const cam = this.cameras.main;
-    cam.startFollow(this.player, true, 0.14, 0.14);
+    cam.startFollow(this.player, true, 0.2, 0.2);
     cam.setBounds(0, 0, worldW, worldH);
     cam.setDeadzone(48, 28);
     cam.roundPixels = true;
@@ -200,9 +223,12 @@ export class ManoirScene extends Phaser.Scene {
       this.tickSword();
     }
     this.iframes = Math.max(0, this.iframes - dt);
+    this.swingCd = Math.max(0, this.swingCd - dt);
     if (this.iframes > 0) this.player.setAlpha(Math.sin(this.iframes / 40) > 0 ? 1 : 0.45);
     else if (this.mode === "play") this.player.setAlpha(1);
     this.player.setDepth(this.player.y);
+    this.shadow.setPosition(this.player.x, this.player.y + 2);
+    this.shadow.setDepth(this.player.y - 1);
     this.refreshHud();
   }
 
@@ -257,13 +283,22 @@ export class ManoirScene extends Phaser.Scene {
     x += this.stick.x;
     y += this.stick.y;
     const mag = Math.hypot(x, y);
-    if (mag > 1) {
-      x /= mag;
-      y /= mag;
+    const nx = mag > 1 ? x / mag : x;
+    const ny = mag > 1 ? y / mag : y;
+    const speed = this.attacking ? 62 : 104;
+    const tx = nx * speed;
+    const ty = ny * speed;
+    const blend = 1 - Math.exp(-dt / (mag > 0.15 ? 78 : 55));
+    if (this.iframes < 520) {
+      this.vx += (tx - this.vx) * blend;
+      this.vy += (ty - this.vy) * blend;
+      if (mag < 0.15 && Math.hypot(this.vx, this.vy) < 8) {
+        this.vx = 0;
+        this.vy = 0;
+      }
+      this.player.setVelocity(this.vx, this.vy);
     }
-    const speed = this.attacking ? 70 : 118;
-    if (this.iframes < 520) this.player.setVelocity(x * speed, y * speed);
-    if (mag > 0.15) this.facing = dominantDir(x, y, this.facing);
+    if (Math.hypot(this.vx, this.vy) > 16) this.facing = dominantDir(this.vx, this.vy, this.facing);
 
     const attackDown = this.held("Space");
     if (attackDown && !this.attackHeld) this.tryAttack();
@@ -277,7 +312,7 @@ export class ManoirScene extends Phaser.Scene {
 
     if (!this.attacking) {
       const name = DIR_NAME[this.facing] ?? "down";
-      if (mag > 0.15) {
+      if (Math.hypot(this.vx, this.vy) > 16) {
         const key = `walk-${name}`;
         if (this.player.anims.currentAnim?.key !== key) this.player.play(key);
       } else {
@@ -285,7 +320,6 @@ export class ManoirScene extends Phaser.Scene {
         this.player.setTexture("hero-walk", this.facing * 4);
       }
     }
-    void dt;
   }
 
   private pressedEdge(code: string) {
@@ -297,7 +331,7 @@ export class ManoirScene extends Phaser.Scene {
   }
 
   private tryAttack() {
-    if (this.mode !== "play" || this.attacking) return;
+    if (this.mode !== "play" || this.attacking || this.swingCd > 0) return;
     if (this.weapon === "bow") {
       if (!this.hasBow) {
         this.say("Pas d'arbalète. Cherchez-la dans la bibliothèque.");
@@ -311,9 +345,13 @@ export class ManoirScene extends Phaser.Scene {
       this.ammo -= 1;
       this.fireBolt();
       sfx.bow();
+      this.swingCd = 340;
     } else {
       sfx.swing();
+      this.swingCd = 480;
+      this.cameras.main.shake(40, 0.0025);
     }
+    this.spawnAfterimage();
     this.attacking = true;
     this.didHit = false;
     const name = DIR_NAME[this.facing] ?? "down";
@@ -403,20 +441,23 @@ export class ManoirScene extends Phaser.Scene {
       kind,
       0,
     );
-    sprite.setScale(kind === "wolf" ? 0.6 : 0.5);
-    sprite.setOrigin(0.5, kind === "ghost" ? 0.62 : 0.82);
-    this.fitBody(sprite, 96, kind === "wolf" ? 34 : 26, kind === "wolf" ? 22 : 20);
+    sprite.setScale(kind === "wolf" ? 0.68 : 0.58);
+    sprite.setOrigin(0.5, kind === "ghost" ? 0.68 : 0.84);
+    this.fitBody(sprite, 96, kind === "wolf" ? 30 : 24, kind === "wolf" ? 18 : 16);
     sprite.setCollideWorldBounds(true);
     sprite.play(`${kind}-down`);
     this.foes.push({
       sprite,
       kind,
-      hp: kind === "wolf" ? 6 : 3,
+      hp: kind === "wolf" ? 12 : 8,
       facing: 0,
       wander: 200,
-      vx: 1,
+      vx: 0,
       vy: 0,
       hurt: 0,
+      attack: "idle",
+      attackT: 0,
+      cooldown: 600,
     });
   }
 
@@ -424,59 +465,138 @@ export class ManoirScene extends Phaser.Scene {
     for (const foe of this.foes) {
       if (!foe.sprite.active) continue;
       foe.hurt = Math.max(0, foe.hurt - dt);
-      foe.wander -= dt;
+      foe.cooldown = Math.max(0, foe.cooldown - dt);
+      foe.sprite.setDepth(foe.sprite.y);
+      const base = foe.kind === "wolf" ? 0.68 : 0.58;
+      const bob = foe.kind === "ghost" ? 1 + Math.sin(this.time.now / 240 + foe.sprite.x) * 0.045 : 1;
+      if (foe.hurt > 0) {
+        foe.sprite.setTint(0xffb4b4);
+        foe.sprite.setScale(base, base * bob);
+        continue;
+      }
+      foe.sprite.clearTint();
       const dx = this.player.x - foe.sprite.x;
       const dy = this.player.y - foe.sprite.y;
       const dist = Math.hypot(dx, dy) || 1;
-      const chase = foe.kind === "wolf" ? 210 : 150;
-      let vx = foe.vx;
-      let vy = foe.vy;
+
+      if (foe.attack === "windup") {
+        foe.attackT -= dt;
+        foe.sprite.setVelocity(0, 0);
+        foe.sprite.setTint(0xffe2b0);
+        foe.sprite.setScale(base * 1.08, base * bob * 0.94);
+        foe.facing = dominantDir(dx, dy, foe.facing);
+        const key = `${foe.kind}-atk-${DIR_NAME[foe.facing]}`;
+        if (foe.sprite.anims.currentAnim?.key !== key) foe.sprite.play(key);
+        if (foe.attackT <= 0) {
+          foe.attack = "strike";
+          foe.attackT = foe.kind === "wolf" ? 170 : 220;
+          const dash = foe.kind === "wolf" ? 210 : 150;
+          foe.vx = (dx / dist) * dash;
+          foe.vy = (dy / dist) * dash;
+          foe.sprite.setVelocity(foe.vx, foe.vy);
+        }
+        continue;
+      }
+
+      if (foe.attack === "strike") {
+        foe.attackT -= dt;
+        foe.sprite.setScale(base * 1.04, base * bob);
+        if (foe.attackT <= 0) {
+          foe.attack = "recover";
+          foe.attackT = foe.kind === "wolf" ? 280 : 360;
+          foe.sprite.setVelocity(foe.vx * 0.15, foe.vy * 0.15);
+        }
+        continue;
+      }
+
+      if (foe.attack === "recover") {
+        foe.attackT -= dt;
+        foe.sprite.setVelocity(foe.vx * 0.2, foe.vy * 0.2);
+        foe.sprite.setScale(base, base * bob);
+        const walk = `${foe.kind}-${DIR_NAME[foe.facing]}`;
+        if (foe.sprite.anims.currentAnim?.key !== walk) foe.sprite.play(walk);
+        if (foe.attackT <= 0) {
+          foe.attack = "idle";
+          foe.cooldown = foe.kind === "wolf" ? 520 : 740;
+        }
+        continue;
+      }
+
+      foe.wander -= dt;
+      const chase = foe.kind === "wolf" ? 230 : 168;
+      const speed = foe.kind === "wolf" ? 86 : 52;
+      let tx = 0;
+      let ty = 0;
       if (dist < chase && this.mode === "play") {
-        vx = dx / dist;
-        vy = dy / dist;
+        if (foe.kind === "wolf" && dist > 64 && dist < 160) {
+          const sign = Math.sin(this.time.now / 680 + foe.sprite.x) > 0 ? 1 : -1;
+          tx = (-dy / dist) * sign * speed;
+          ty = (dx / dist) * sign * speed;
+        } else {
+          tx = (dx / dist) * speed;
+          ty = (dy / dist) * speed;
+        }
       } else if (foe.wander <= 0) {
         const ang = Math.random() * Math.PI * 2;
-        foe.vx = Math.cos(ang);
-        foe.vy = Math.sin(ang);
-        foe.wander = 500 + Math.random() * 900;
-        vx = foe.vx;
-        vy = foe.vy;
+        foe.vx = Math.cos(ang) * speed * 0.45;
+        foe.vy = Math.sin(ang) * speed * 0.45;
+        foe.wander = 700 + Math.random() * 900;
+        tx = foe.vx;
+        ty = foe.vy;
+      } else {
+        tx = foe.vx * 0.4;
+        ty = foe.vy * 0.4;
       }
-      if (dist < 20) {
-        vx = -dx / dist;
-        vy = -dy / dist;
-      }
-      const speed = foe.kind === "wolf" ? 78 : 46;
-      foe.sprite.setVelocity(vx * speed, vy * speed);
-      if (Math.hypot(vx, vy) > 0.2) foe.facing = dominantDir(vx, vy, foe.facing);
+      const blend = 1 - Math.exp(-dt / 120);
+      foe.vx += (tx - foe.vx) * blend;
+      foe.vy += (ty - foe.vy) * blend;
+      foe.sprite.setVelocity(foe.vx, foe.vy);
+      foe.sprite.setScale(base, base * bob);
+      if (Math.hypot(foe.vx, foe.vy) > 10) foe.facing = dominantDir(foe.vx, foe.vy, foe.facing);
       const anim = `${foe.kind}-${DIR_NAME[foe.facing]}`;
       if (foe.sprite.anims.currentAnim?.key !== anim) foe.sprite.play(anim);
-      foe.sprite.setDepth(foe.sprite.y);
-      if (foe.hurt > 0) foe.sprite.setTint(0xffc2c2);
-      else foe.sprite.clearTint();
+      const reach = foe.kind === "wolf" ? 74 : 56;
+      if (dist < reach && foe.cooldown <= 0 && this.mode === "play") {
+        foe.attack = "windup";
+        foe.attackT = foe.kind === "wolf" ? 300 : 440;
+        foe.facing = dominantDir(dx, dy, foe.facing);
+        foe.vx = 0;
+        foe.vy = 0;
+        foe.sprite.setVelocity(0, 0);
+        foe.sprite.play(`${foe.kind}-atk-${DIR_NAME[foe.facing]}`);
+      }
     }
   }
 
   private touchFoe(foe: Foe) {
     if (this.mode !== "play" || this.iframes > 0 || !foe.sprite.active) return;
-    const dmg = foe.kind === "wolf" ? 2 : 1;
+    if (foe.attack !== "strike") return;
+    const dmg = foe.kind === "wolf" ? 3 : 2;
     this.quarters = Math.max(0, this.quarters - dmg);
-    this.iframes = 700;
+    this.iframes = 760;
     sfx.hurt();
-    this.cameras.main.shake(90, 0.008);
+    this.cameras.main.shake(120, 0.01);
     const dx = this.player.x - foe.sprite.x;
     const dy = this.player.y - foe.sprite.y;
     const dist = Math.hypot(dx, dy) || 1;
-    this.player.setVelocity((dx / dist) * 180, (dy / dist) * 180);
+    this.vx = (dx / dist) * 200;
+    this.vy = (dy / dist) * 200;
+    this.player.setVelocity(this.vx, this.vy);
     if (this.quarters <= 0) this.die();
   }
 
   private hurtFoe(foe: Foe, amount: number, kx: number, ky: number) {
     if (!foe.sprite.active || foe.hurt > 0) return;
     foe.hp -= amount;
-    foe.hurt = 180;
+    foe.hurt = 280;
+    foe.attack = "idle";
+    foe.attackT = 0;
+    foe.cooldown = 420;
     sfx.hit();
-    foe.sprite.setVelocity(kx * 140, ky * 140);
+    this.cameras.main.shake(36, 0.003);
+    foe.vx = kx * 160;
+    foe.vy = ky * 160;
+    foe.sprite.setVelocity(foe.vx, foe.vy);
     if (foe.hp <= 0) {
       foe.sprite.disableBody(true, true);
       this.monstersLeft = this.foes.filter((f) => f.sprite.active).length;
@@ -489,7 +609,8 @@ export class ManoirScene extends Phaser.Scene {
     this.exitOpen = true;
     for (const door of this.exitBodies) {
       door.disableBody(true, false);
-      door.setFrame(7);
+      const face = door.getData("face") as Phaser.GameObjects.Image | undefined;
+      face?.setFrame(7);
     }
     sfx.pickup();
     this.say("La porte de l'est est ouverte.");
@@ -536,19 +657,63 @@ export class ManoirScene extends Phaser.Scene {
     }
   }
 
-  private placeCandles(cells: Cell[]) {
+  private placeCandles(cells: Cell[], blocked: Set<string>) {
     let n = 0;
     for (const cell of cells) {
-      if (cell.kind === "wall" || n >= 7) continue;
-      if ((cell.x * 5 + cell.y * 3) % 17 !== 0) continue;
+      if (cell.kind === "wall" || cell.kind === "exit" || n >= 11) continue;
+      const beside =
+        blocked.has(`${cell.x},${cell.y - 1}`) ||
+        blocked.has(`${cell.x - 1},${cell.y}`) ||
+        blocked.has(`${cell.x + 1},${cell.y}`);
+      if (!beside || (cell.x * 5 + cell.y * 3) % 9 !== 0) continue;
       const cx = cell.x * TILE + TILE / 2;
       const cy = cell.y * TILE + TILE / 2;
-      const candle = this.add.image(cx, cy, "props", 0);
-      candle.setScale(0.36);
-      candle.setOrigin(0.5, 0.9);
+      const candle = this.add.image(cx, cy - 2, "props", 0);
+      candle.setScale(0.42);
+      candle.setOrigin(0.5, 0.92);
       candle.setDepth(cy);
+      const light = this.add.circle(cx, cy, 42, 0xffb15a, 0.16);
+      light.setBlendMode(Phaser.BlendModes.ADD);
+      light.setDepth(2);
+      this.tweens.add({
+        targets: light,
+        alpha: 0.05,
+        scale: 0.86,
+        duration: 620 + n * 70,
+        yoyo: true,
+        repeat: -1,
+        ease: "Sine.easeInOut",
+      });
       n += 1;
     }
+  }
+
+  private addVignette() {
+    const g = this.add.graphics().setScrollFactor(0).setDepth(4300);
+    g.fillStyle(0x050308, 0.62);
+    g.fillRect(0, 0, 480, 18);
+    g.fillRect(0, 252, 480, 18);
+    g.fillRect(0, 0, 14, 270);
+    g.fillRect(466, 0, 14, 270);
+    g.fillStyle(0x050308, 0.3);
+    g.fillRect(0, 18, 480, 14);
+    g.fillRect(0, 238, 480, 14);
+  }
+
+  private spawnAfterimage() {
+    const frame = this.player.frame.name;
+    const echo = this.add.image(this.player.x, this.player.y, "hero-walk", frame);
+    echo.setScale(this.player.scaleX);
+    echo.setOrigin(this.player.originX, this.player.originY);
+    echo.setAlpha(0.45);
+    echo.setTint(0xffd8a0);
+    echo.setDepth(this.player.y - 2);
+    this.tweens.add({
+      targets: echo,
+      alpha: 0,
+      duration: 160,
+      onComplete: () => echo.destroy(),
+    });
   }
 
   private cycleWeapon() {

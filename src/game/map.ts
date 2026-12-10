@@ -45,17 +45,17 @@ export function manorMap(): { cols: number; rows: number; cells: Cell[] } {
   RAW.forEach((row, y) => {
     for (let x = 0; x < row.length; x++) {
       const ch = row[x] ?? ".";
-      const wood = (x * 3 + y) % 7 === 0 ? 1 : 0;
+      const wood = (x * 3 + y * 5) % 5 === 0 ? 8 : (x + y) % 2 === 0 ? 0 : 1;
       let kind: CellKind = "floor";
       let floor = wood;
       if (ch === "#") {
         kind = "wall";
         floor = (x + y) % 2 === 0 ? 4 : 5;
       } else if (ch === "S" || ch === "M") {
-        floor = 3;
+        floor = (x + y) % 3 === 0 ? 10 : 3;
         if (ch === "M") kind = "wolf";
       } else if (ch === "C") {
-        floor = 2;
+        floor = (x * 2 + y) % 4 === 0 ? 9 : 2;
       } else if (ch === "D") {
         kind = "door";
       } else if (ch === "X") {

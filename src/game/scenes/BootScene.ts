@@ -14,6 +14,8 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet("hero-attack", `${base}assets/hero-attack.png`, sheet(96, 96));
     this.load.spritesheet("ghost", `${base}assets/ghost.png`, sheet(96, 96));
     this.load.spritesheet("wolf", `${base}assets/wolf.png`, sheet(96, 96));
+    this.load.spritesheet("ghost-attack", `${base}assets/ghost-attack.png`, sheet(96, 96));
+    this.load.spritesheet("wolf-attack", `${base}assets/wolf-attack.png`, sheet(96, 96));
     this.load.spritesheet("hearts", `${base}assets/hearts.png`, sheet(128, 128));
     this.load.spritesheet("props", `${base}assets/props.png`, sheet(128, 128));
     this.load.spritesheet("bolt", `${base}assets/bolt.png`, sheet(128, 128));
@@ -29,7 +31,7 @@ export class BootScene extends Phaser.Scene {
         this.anims.create({
           key: `walk-${dir}`,
           frames: this.anims.generateFrameNumbers("hero-walk", { start, end: start + 3 }),
-          frameRate: 8,
+          frameRate: 11,
           repeat: -1,
         });
       }
@@ -47,8 +49,17 @@ export class BootScene extends Phaser.Scene {
           this.anims.create({
             key,
             frames: this.anims.generateFrameNumbers(who, { start, end: start + 3 }),
-            frameRate: who === "ghost" ? 6 : 8,
+            frameRate: who === "ghost" ? 8 : 10,
             repeat: -1,
+          });
+        }
+        const atk = `${who}-atk-${dir}`;
+        if (!this.anims.exists(atk)) {
+          this.anims.create({
+            key: atk,
+            frames: this.anims.generateFrameNumbers(`${who}-attack`, { start, end: start + 3 }),
+            frameRate: 9,
+            repeat: 0,
           });
         }
       }
