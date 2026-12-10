@@ -4,23 +4,31 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Manoir du Chasseur</title>
-    <style>html,body{color:#f3e6d0;background:#10080c;min-height:100%;margin:0}body{font-family:Palatino,Georgia,serif}.title{box-sizing:border-box;background:radial-gradient(42% 36% at 18% 70%,#e2b15a14,#0000 70%),radial-gradient(50% 40% at 80% 20%,#6e1d2a47,#0000 60%);grid-template-columns:minmax(240px,340px) minmax(280px,1fr);align-items:center;gap:56px;max-width:980px;min-height:100dvh;margin:0 auto;padding:32px 28px;display:grid}.dais{background:repeating-linear-gradient(#5a34208c 0 11px,#2a1810e6 11px 13px);justify-content:center;align-items:flex-end;gap:6px;height:240px;padding:0 18px 22px;display:flex;position:relative;overflow:hidden;box-shadow:inset 0 0 0 1px #e2b15a47,0 18px 40px #00000059}.dais:after{content:"";background:#1a0e0a;height:18px;position:absolute;inset:auto 0 0}.fig{z-index:1;image-rendering:pixelated;filter:drop-shadow(0 8px #00000073);background-repeat:no-repeat;display:block;position:relative}.hero{background:url(./assets/hero-walk.png) 0 0/448px 448px no-repeat;width:112px;height:112px;margin-bottom:4px;animation:.7s both arrive}.ghost{background:url(./assets/ghost.png) 0 0/336px 336px no-repeat;width:84px;height:84px;margin-bottom:10px;animation:.7s both arrive,3.2s ease-in-out .7s infinite float}.wolf{background:url(./assets/wolf.png) 0 0/384px 384px no-repeat;width:96px;height:96px;animation:.8s 80ms both arrive}.copy{flex-direction:column;align-items:flex-start;gap:16px;display:flex}.kicker{letter-spacing:.28em;text-transform:uppercase;color:#e2b15a;margin:0;font-family:Courier New,monospace;font-size:11px}h1{letter-spacing:-.03em;margin:0;font-size:clamp(40px,6vw,68px);font-weight:500;line-height:.92}p{margin:0}.lede{color:#cbbba6;max-width:28rem;font-size:16px;line-height:1.45}button{color:#f3e6d0;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;background:0 0;border:1px solid #e2b15a;min-height:48px;margin-top:6px;padding:12px 28px;font:18px Palatino,Georgia,serif}button:hover{color:#1a0e0a;background:#e2b15a}.hint{color:#8f8176;font-family:Courier New,monospace;font-size:12px}.hint kbd{color:#f3e6d0;margin-right:6px}.hint kbd:not(:first-child){margin-left:14px}#game-root{touch-action:none;width:100%;height:100dvh}#game-root canvas{image-rendering:pixelated}@keyframes arrive{0%{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}@keyframes float{50%{transform:translateY(-7px)}}@media (width<=760px){.title{grid-template-columns:1fr;gap:28px;padding:24px 18px 36px}.dais{height:200px}}@media (prefers-reduced-motion:reduce){.fig{animation:none}}</style>
-    <script type="module" crossorigin src="./assets/index-LsI-xezT.js"></script>
+    <style>html,body{color:#f3e6d0;background:#050306;min-height:100%;margin:0}body{font-family:Palatino,Georgia,serif}.menu{background:radial-gradient(55% 42% at 50% 42%,#3e1c1273,#0000 68%),#050306;flex-direction:column;justify-content:center;align-items:center;gap:28px;min-height:100dvh;padding:64px 24px 88px;display:flex;position:relative;overflow:hidden}.veil,.fog,.candle,.motes{pointer-events:none;position:absolute}.veil{background:radial-gradient(70% 64% at 50% 46%,#0000 30%,#050306 78%);inset:0}.fog{background:radial-gradient(28% 16% at 30% 72%,#f3e6d00f,#0000 70%),radial-gradient(24% 14% at 68% 64%,#e2b15a0d,#0000 70%);animation:16s ease-in-out infinite alternate drift;inset:-15% -20%}.candle{filter:blur(2px);background:radial-gradient(circle,#e28c3c47,#0000 68%);border-radius:50%;width:180px;height:280px;animation:3.4s ease-in-out infinite flicker;bottom:8%}.candle.left{left:6%}.candle.right{animation-delay:-1.6s;right:6%}.motes i{opacity:.35;background:#e2b15a;width:2px;height:2px;animation:11s linear infinite rise;position:absolute}.motes i:first-child{bottom:10%;left:18%}.motes i:nth-child(2){animation-duration:9s;animation-delay:-3s;bottom:0;left:46%}.motes i:nth-child(3){animation-duration:15s;animation-delay:-6s;bottom:14%;left:72%}.motes i:nth-child(4){animation-duration:12s;animation-delay:-2s;bottom:4%;left:84%}.crest{z-index:1;text-align:center;position:relative}.kicker{letter-spacing:.42em;text-transform:uppercase;color:#a68448;margin:0 0 14px;font-family:Courier New,monospace;font-size:11px}h1{letter-spacing:.04em;color:#f0dfb8;text-shadow:0 0 28px #e2b15a47;flex-direction:column;align-items:center;gap:8px;margin:0;font-size:clamp(52px,8vw,92px);font-weight:500;line-height:.86;display:flex}.ornament{background:linear-gradient(#c6a15a,#c6a15a) 50%/100% 1px no-repeat,linear-gradient(135deg,#0000 46%,#e2b15a 46% 54%,#0000 54%) 50%/9px 9px no-repeat;width:92px;height:9px;display:block}.screen-label{z-index:1;letter-spacing:.32em;text-transform:uppercase;color:#e2b15a;margin:0;font-size:13px;position:relative}.menu-list{z-index:1;flex-direction:column;gap:2px;min-width:min(320px,86vw);display:flex;position:relative}.row{color:#6e6258;letter-spacing:.22em;text-transform:uppercase;text-align:left;cursor:pointer;background:0 0;border:0;justify-content:space-between;align-items:center;gap:24px;padding:8px 8px 8px 22px;font:18px Palatino,Georgia,serif;display:flex}.row.on{color:#f4e7cf;background:linear-gradient(90deg,#e2b15a29,#0000 80%);box-shadow:inset 2px 0 #e2b15a}.value{letter-spacing:.08em;color:#e2b15a;font-size:14px}.pad{z-index:1;min-width:min(360px,88vw);margin:0;padding:0;list-style:none;position:relative}.pad li{color:#d9cbb8;border-bottom:1px solid #e2b15a2e;justify-content:space-between;gap:18px;padding:7px 0;font-family:Courier New,monospace;font-size:13px;display:flex}.menu-foot{z-index:1;color:#b7a48a;border-top:1px solid #e2b15a33;justify-content:space-between;gap:16px;padding:16px 28px 20px;font-family:Courier New,monospace;font-size:12px;display:flex;position:absolute;bottom:0;left:0;right:0}.keys{color:#6e6258}#game-root{touch-action:none;width:100%;height:100dvh}#game-root canvas{image-rendering:pixelated}@keyframes drift{0%{transform:translate(-2%)}to{transform:translate(3%,-2%)}}@keyframes flicker{0%,to{opacity:.55}45%{opacity:.9}70%{opacity:.4}}@keyframes rise{0%{opacity:0;transform:translateY(0)}15%{opacity:.45}to{opacity:0;transform:translateY(-70vh)}}@media (width<=640px){h1{font-size:46px}.menu-foot{flex-direction:column}}@media (prefers-reduced-motion:reduce){.fog,.candle,.motes i{animation:none}}</style>
+    <script type="module" crossorigin src="./assets/index-DOSfwFEu.js"></script>
   </head>
   <body>
-    <main class="title" id="title">
-      <div class="dais" aria-hidden="true">
-        <i class="fig ghost"></i>
-        <i class="fig hero"></i>
-        <i class="fig wolf"></i>
-      </div>
-      <div class="copy">
+    <main class="menu" id="title">
+      <div class="veil"></div>
+      <div class="fog"></div>
+      <div class="candle left"></div>
+      <div class="candle right"></div>
+      <div class="motes" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <header class="crest">
         <p class="kicker">Action · vue du dessus</p>
-        <h1>Manoir du Chasseur</h1>
-        <p class="lede">Videz les salles. La porte de l'est ne s'ouvre qu'ensuite.</p>
-        <button id="play" type="button">Entrer</button>
-        <p class="hint"><kbd>ZQSD</kbd> marcher <kbd>Espace</kbd> frapper <kbd>E</kbd> changer d'arme</p>
-      </div>
+        <h1>Manoir<span class="ornament"></span>du Chasseur</h1>
+      </header>
+      <p class="screen-label" id="screen-label" hidden>Options</p>
+      <ul class="pad" id="pad" hidden>
+        <li><span>ZQSD ou flèches</span><span>Marcher</span></li>
+        <li><span>Espace</span><span>Attaquer</span></li>
+        <li><span>E · 1 · 2</span><span>Changer d'arme</span></li>
+      </ul>
+      <nav class="menu-list" id="menu-list" aria-label="Menu"></nav>
+      <footer class="menu-foot">
+        <span id="menu-hint">Pénétrer dans le manoir.</span>
+        <span class="keys">↑↓ choisir · entrée valider</span>
+      </footer>
     </main>
     <div id="game-root" hidden></div>
   </body>
