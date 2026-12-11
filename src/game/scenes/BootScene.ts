@@ -26,39 +26,49 @@ export class BootScene extends Phaser.Scene {
   create() {
     const dirs = ["down", "left", "right", "up"] as const;
     dirs.forEach((dir, row) => {
-      const start = row * 4;
+      const heroStart = row * 6;
+      const wolfStart = row * 6;
+      const ghostStart = row * 4;
       if (!this.anims.exists(`walk-${dir}`)) {
         this.anims.create({
           key: `walk-${dir}`,
-          frames: this.anims.generateFrameNumbers("hero-walk", { start, end: start + 3 }),
-          frameRate: 11,
+          frames: this.anims.generateFrameNumbers("hero-walk", { start: heroStart, end: heroStart + 5 }),
+          frameRate: 12,
           repeat: -1,
         });
       }
       if (!this.anims.exists(`atk-${dir}`)) {
         this.anims.create({
           key: `atk-${dir}`,
-          frames: this.anims.generateFrameNumbers("hero-attack", { start, end: start + 3 }),
+          frames: this.anims.generateFrameNumbers("hero-attack", { start: row * 4, end: row * 4 + 3 }),
           frameRate: 14,
           repeat: 0,
         });
       }
+      if (!this.anims.exists(`ghost-${dir}`)) {
+        this.anims.create({
+          key: `ghost-${dir}`,
+          frames: this.anims.generateFrameNumbers("ghost", { start: ghostStart, end: ghostStart + 3 }),
+          frameRate: 8,
+          repeat: -1,
+        });
+      }
+      if (!this.anims.exists(`wolf-${dir}`)) {
+        this.anims.create({
+          key: `wolf-${dir}`,
+          frames: this.anims.generateFrameNumbers("wolf", { start: wolfStart, end: wolfStart + 5 }),
+          frameRate: 12,
+          repeat: -1,
+        });
+      }
       for (const who of ["ghost", "wolf"] as const) {
-        const key = `${who}-${dir}`;
-        if (!this.anims.exists(key)) {
-          this.anims.create({
-            key,
-            frames: this.anims.generateFrameNumbers(who, { start, end: start + 3 }),
-            frameRate: who === "ghost" ? 8 : 10,
-            repeat: -1,
-          });
-        }
         const atk = `${who}-atk-${dir}`;
+        const atkStart = row * 4;
         if (!this.anims.exists(atk)) {
           this.anims.create({
             key: atk,
-            frames: this.anims.generateFrameNumbers(`${who}-attack`, { start, end: start + 3 }),
-            frameRate: 9,
+            frames: this.anims.generateFrameNumbers(`${who}-attack`, { start: atkStart, end: atkStart + 3 }),
+            frameRate: 10,
             repeat: 0,
           });
         }

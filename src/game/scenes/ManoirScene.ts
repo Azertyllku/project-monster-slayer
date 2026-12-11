@@ -130,9 +130,8 @@ export class ManoirScene extends Phaser.Scene {
       const cy = cell.y * TILE + TILE / 2;
       if (cell.kind === "wall") {
         const wall = this.walls.create(cx, cy, "tiles", cell.floor) as Phaser.Physics.Arcade.Sprite;
-        wall.setVisible(false);
+        wall.setDepth(cy - 8);
         wall.refreshBody();
-        this.add.image(cx, cy, "tiles", cell.floor).setDepth(cy + 30);
         continue;
       }
       this.add.image(cx, cy, "tiles", cell.floor).setDepth(0);
@@ -140,13 +139,13 @@ export class ManoirScene extends Phaser.Scene {
         shade.fillRect(cell.x * TILE, cell.y * TILE, TILE, 10);
       }
       if (cell.kind === "door") {
-        this.add.image(cx, cy, "tiles", 6).setDepth(cy + 30);
+        this.add.image(cx, cy, "tiles", 6).setDepth(cy - 8);
       }
       if (cell.kind === "exit") {
         const door = this.walls.create(cx, cy, "tiles", 6) as Phaser.Physics.Arcade.Sprite;
         door.setVisible(false);
         door.refreshBody();
-        const face = this.add.image(cx, cy, "tiles", 6).setDepth(cy + 30);
+        const face = this.add.image(cx, cy, "tiles", 6).setDepth(cy - 8);
         door.setData("face", face);
         this.exitBodies.push(door);
         const zone = this.add.zone(cx, cy, TILE, TILE);
@@ -317,7 +316,7 @@ export class ManoirScene extends Phaser.Scene {
         if (this.player.anims.currentAnim?.key !== key) this.player.play(key);
       } else {
         this.player.anims.stop();
-        this.player.setTexture("hero-walk", this.facing * 4);
+        this.player.setTexture("hero-walk", this.facing * 6);
       }
     }
   }
