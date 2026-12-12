@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { sfx } from "@/game/audio";
+import { loadWeaponSfx, sfx } from "@/game/audio";
 import { ambience } from "@/game/ambience";
 import { TILE, manorMap, type Cell } from "@/game/map";
 import type { ControlsProbe } from "@/game/probe";
@@ -211,6 +211,7 @@ export class ManoirScene extends Phaser.Scene {
     canvas.focus();
     this.say("Éliminez les monstres. La porte de l'est s'ouvrira.");
     ambience.start();
+    void loadWeaponSfx();
     this.events.once("shutdown", () => ambience.stop());
   }
 
@@ -405,7 +406,7 @@ export class ManoirScene extends Phaser.Scene {
     for (const foe of this.foes) {
       if (!foe.sprite.active) continue;
       if (Phaser.Math.Distance.Between(hx, hy, foe.sprite.x, foe.sprite.y) < 30) {
-        this.hurtFoe(foe, 2, dir.x, dir.y);
+        this.hurtFoe(foe, 2, dir.x, dir.y, "sword");
       }
     }
   }
@@ -424,7 +425,7 @@ export class ManoirScene extends Phaser.Scene {
         if (!foe.sprite.active) continue;
         if (Phaser.Math.Distance.Between(bolt.x, bolt.y, foe.sprite.x, foe.sprite.y) < 18) {
           const dir = DIRS[this.facing] ?? DIRS[0];
-          this.hurtFoe(foe, 2, dir.x, dir.y);
+          this.hurtFoe(foe, 2, dir.x, dir.y, "bolt");
           this.killBolt(bolt);
           break;
         }
@@ -589,14 +590,16 @@ export class ManoirScene extends Phaser.Scene {
     if (this.quarters <= 0) this.die();
   }
 
-  private hurtFoe(foe: Foe, amount: number, kx: number, ky: number) {
+  private hurtFoe(foe: Foe, amount: number, kx: number, ky: number, source: "sword" | "bolt") {
     if (!foe.sprite.active || foe.hurt > 0) return;
     foe.hp -= amount;
     foe.hurt = 280;
     foe.attack = "idle";
     foe.attackT = 0;
     foe.cooldown = 420;
-    sfx.hit();
+    if (foe.hp <= 0) sfx.slain();
+    else if (source === "bolt") sfx.impact();
+    else sfx.slash();
     this.cameras.main.shake(36, 0.003);
     foe.vx = kx * 160;
     foe.vy = ky * 160;
@@ -726,6 +729,7 @@ export class ManoirScene extends Phaser.Scene {
       return;
     }
     this.weapon = this.weapon === "sword" ? "bow" : "sword";
+    sfx.draw();
   }
 
   private selectWeapon(weapon: Weapon) {

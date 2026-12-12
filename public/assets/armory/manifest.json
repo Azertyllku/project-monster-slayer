@@ -1,0 +1,45 @@
+{
+  "inGame": false,
+  "note": "Ces armes ne sont pas dans l'inventaire. Le jeu n'importe pas ce dossier.",
+  "frame": { "width": 96, "height": 48 },
+  "weapons": [
+    {
+      "id": "pistol",
+      "name": "Revolver",
+      "sheet": "pistol/reload.png",
+      "frames": 6,
+      "animation": "armé, barillet ouvert, cartouches, fermeture",
+      "fire": "pistol/fire.mp3",
+      "reload": "pistol/reload.mp3"
+    },
+    {
+      "id": "shotgun",
+      "name": "Fusil à pompe",
+      "sheet": "shotgun/reload.png",
+      "frames": 6,
+      "animation": "verrou, canons ouverts, cartouche, fermeture",
+      "fire": "shotgun/fire.mp3",
+      "reload": "shotgun/reload.mp3"
+    },
+    {
+      "id": "rifle",
+      "name": "Fusil à verrou",
+      "sheet": "rifle/reload.png",
+      "frames": 6,
+      "animation": "culasse levée, recul, cartouche, verrouillage",
+      "fire": null,
+      "reload": null,
+      "missingSound": "Le zip ne contient pas de son de fusil à verrou. Aucun son n'a été inventé."
+    },
+    {
+      "id": "knife",
+      "name": "Couteau",
+      "sheet": "knife/draw.png",
+      "frames": 4,
+      "frameWidth": 64,
+      "animation": "lame qui sort du manche",
+      "fire": "knife/stab.mp3",
+      "reload": null
+    }
+  ]
+}

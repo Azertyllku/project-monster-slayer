@@ -61,18 +61,95 @@ function beep(freq: number, dur: number, type: OscillatorType, gain: number, sli
   osc.stop(t + dur + 0.02);
 }
 
+const WEAPON_FILES = {
+  swing: "sword-swing.mp3",
+  slash: "sword-slash.mp3",
+  draw: "weapon-draw.mp3",
+  bow: "crossbow-fire.mp3",
+  cock: "crossbow-cock.mp3",
+  empty: "empty.mp3",
+  impactA: "impact-a.mp3",
+  impactB: "impact-b.mp3",
+  impactC: "impact-c.mp3",
+  slain: "monster-death.mp3",
+} as const;
+
+type WeaponClip = keyof typeof WEAPON_FILES;
+
+let weaponBank: Map<string, AudioBuffer> | null = null;
+let weaponLoad: Promise<void> | null = null;
+let impactCursor = 0;
+
+export function loadWeaponSfx() {
+  if (weaponBank || weaponLoad) return weaponLoad ?? Promise.resolve();
+  weaponLoad = (async () => {
+    const context = audioContext();
+    const entries: [string, AudioBuffer][] = [];
+    await Promise.all(
+      Object.entries(WEAPON_FILES).map(async ([id, file]) => {
+        try {
+          const response = await fetch(`${import.meta.env.BASE_URL}assets/sfx/${file}`);
+          if (!response.ok) return;
+          const copy = (await response.arrayBuffer()).slice(0);
+          entries.push([id, await context.decodeAudioData(copy)]);
+        } catch {
+          /* le bip de secours couvre un fichier manquant */
+        }
+      }),
+    );
+    weaponBank = new Map(entries);
+  })();
+  return weaponLoad;
+}
+
+function playSample(id: WeaponClip, level: number) {
+  const scale = volumeScale();
+  const buffer = weaponBank?.get(id);
+  if (!ctx || scale === 0 || !buffer) return false;
+  const amp = ctx.createGain();
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+  src.connect(amp);
+  amp.connect(ctx.destination);
+  const now = ctx.currentTime;
+  const end = now + buffer.duration;
+  amp.gain.setValueAtTime(level * scale, now);
+  amp.gain.setValueAtTime(level * scale, Math.max(now + 0.02, end - 0.04));
+  amp.gain.exponentialRampToValueAtTime(0.0001, end);
+  src.start(now);
+  src.stop(end + 0.02);
+  return true;
+}
 export const sfx = {
   ui() {
     beep(660, 0.04, "square", 0.03);
   },
   swing() {
-    beep(220, 0.09, "square", 0.05, -80);
+    if (!playSample("swing", 0.55)) beep(220, 0.09, "square", 0.05, -80);
+  },
+  slash() {
+    if (!playSample("slash", 0.5)) beep(140, 0.08, "sawtooth", 0.05, -60);
+  },
+  impact() {
+    const ids = ["impactA", "impactB", "impactC"] as const;
+    const id = ids[impactCursor % ids.length] ?? "impactA";
+    impactCursor += 1;
+    if (!playSample(id, 0.4)) beep(140, 0.08, "sawtooth", 0.05, -60);
+  },
+  slain() {
+    if (!playSample("slain", 0.45)) beep(90, 0.2, "sawtooth", 0.05, -40);
+  },
+  draw() {
+    if (!playSample("draw", 0.4)) beep(480, 0.05, "square", 0.03);
   },
   bow() {
-    beep(640, 0.07, "square", 0.04, 200);
+    if (!playSample("bow", 0.5)) beep(640, 0.07, "square", 0.04, 200);
+    window.setTimeout(() => {
+      if (!playSample("cock", 0.32)) beep(420, 0.06, "square", 0.03);
+    }, 220);
   },
   hit() {
-    beep(140, 0.08, "sawtooth", 0.05, -60);
+    this.slash();
   },
   hurt() {
     beep(180, 0.16, "triangle", 0.06, -100);
@@ -82,7 +159,7 @@ export const sfx = {
     beep(780, 0.12, "square", 0.04);
   },
   dry() {
-    beep(90, 0.04, "square", 0.03);
+    if (!playSample("empty", 0.4)) beep(90, 0.04, "square", 0.03);
   },
   die() {
     beep(200, 0.35, "sawtooth", 0.05, -150);
