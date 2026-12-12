@@ -38,25 +38,91 @@ export function unlockAudio() {
   if (ctx.state === "suspended") void ctx.resume();
 }
 
-export function audioContext(): AudioContext {
+type Mix = {
+  ctx: AudioContext;
+  master: GainNode;
+  music: GainNode;
+  sfx: GainNode;
+};
+
+let mix: Mix | null = null;
+const slots = new Map<string, AudioBufferSourceNode>();
+let duckTimer = 0;
+
+function ensureMix(): Mix {
   unlockAudio();
   if (!ctx) throw new Error("Audio indisponible");
-  return ctx;
+  if (mix) return mix;
+  const master = ctx.createGain();
+  const music = ctx.createGain();
+  const sfx = ctx.createGain();
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -16;
+  comp.knee.value = 18;
+  comp.ratio.value = 2.4;
+  comp.attack.value = 0.008;
+  comp.release.value = 0.2;
+  music.gain.value = 1;
+  sfx.gain.value = 1;
+  master.gain.value = volumeScale();
+  music.connect(master);
+  sfx.connect(master);
+  master.connect(comp);
+  comp.connect(ctx.destination);
+  mix = { ctx, master, music, sfx };
+  return mix;
+}
+
+export function audioContext(): AudioContext {
+  return ensureMix().ctx;
+}
+
+export function musicBus(): GainNode {
+  return ensureMix().music;
+}
+
+export function applyVolume() {
+  if (!mix) return;
+  mix.master.gain.setTargetAtTime(volumeScale(), mix.ctx.currentTime, 0.06);
+}
+
+function duckMusic() {
+  const bus = ensureMix();
+  bus.music.gain.cancelScheduledValues(bus.ctx.currentTime);
+  bus.music.gain.setTargetAtTime(0.68, bus.ctx.currentTime, 0.02);
+  window.clearTimeout(duckTimer);
+  duckTimer = window.setTimeout(() => {
+    if (!mix) return;
+    mix.music.gain.setTargetAtTime(1, mix.ctx.currentTime, 0.14);
+  }, 420);
+}
+
+function stopSlot(slot: string) {
+  const prev = slots.get(slot);
+  if (!prev) return;
+  try {
+    prev.stop();
+  } catch {
+    /* déjà terminé */
+  }
+  slots.delete(slot);
 }
 
 function beep(freq: number, dur: number, type: OscillatorType, gain: number, slide = 0) {
-  const scale = LEVEL[readVolume()];
-  if (!ctx || scale === 0) return;
-  const t = ctx.currentTime;
-  const osc = ctx.createOscillator();
-  const amp = ctx.createGain();
+  const scale = volumeScale();
+  if (scale === 0) return;
+  const bus = ensureMix();
+  const t = bus.ctx.currentTime;
+  const osc = bus.ctx.createOscillator();
+  const amp = bus.ctx.createGain();
   osc.type = type;
   osc.frequency.setValueAtTime(freq, t);
   if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), t + dur);
-  amp.gain.setValueAtTime(gain * scale, t);
+  amp.gain.setValueAtTime(0, t);
+  amp.gain.linearRampToValueAtTime(gain, t + 0.008);
   amp.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   osc.connect(amp);
-  amp.connect(ctx.destination);
+  amp.connect(bus.sfx);
   osc.start(t);
   osc.stop(t + dur + 0.02);
 }
@@ -79,6 +145,7 @@ type WeaponClip = keyof typeof WEAPON_FILES;
 let weaponBank: Map<string, AudioBuffer> | null = null;
 let weaponLoad: Promise<void> | null = null;
 let impactCursor = 0;
+let cockTimer = 0;
 
 export function loadWeaponSfx() {
   if (weaponBank || weaponLoad) return weaponLoad ?? Promise.resolve();
@@ -102,22 +169,31 @@ export function loadWeaponSfx() {
   return weaponLoad;
 }
 
-function playSample(id: WeaponClip, level: number) {
-  const scale = volumeScale();
+function playSample(id: WeaponClip, level: number, slot: string) {
+  if (volumeScale() === 0) return false;
   const buffer = weaponBank?.get(id);
-  if (!ctx || scale === 0 || !buffer) return false;
-  const amp = ctx.createGain();
-  const src = ctx.createBufferSource();
+  if (!buffer) return false;
+  const bus = ensureMix();
+  stopSlot(slot);
+  const amp = bus.ctx.createGain();
+  const src = bus.ctx.createBufferSource();
   src.buffer = buffer;
   src.connect(amp);
-  amp.connect(ctx.destination);
-  const now = ctx.currentTime;
+  amp.connect(bus.sfx);
+  const now = bus.ctx.currentTime;
+  const release = Math.min(0.05, buffer.duration * 0.12);
   const end = now + buffer.duration;
-  amp.gain.setValueAtTime(level * scale, now);
-  amp.gain.setValueAtTime(level * scale, Math.max(now + 0.02, end - 0.04));
-  amp.gain.exponentialRampToValueAtTime(0.0001, end);
+  amp.gain.setValueAtTime(0, now);
+  amp.gain.linearRampToValueAtTime(level, now + 0.012);
+  amp.gain.linearRampToValueAtTime(level, Math.max(now + 0.03, end - release));
+  amp.gain.linearRampToValueAtTime(0, end);
   src.start(now);
   src.stop(end + 0.02);
+  slots.set(slot, src);
+  src.onended = () => {
+    if (slots.get(slot) === src) slots.delete(slot);
+  };
+  duckMusic();
   return true;
 }
 export const sfx = {
@@ -125,28 +201,29 @@ export const sfx = {
     beep(660, 0.04, "square", 0.03);
   },
   swing() {
-    if (!playSample("swing", 0.55)) beep(220, 0.09, "square", 0.05, -80);
+    if (!playSample("swing", 0.46, "swing")) beep(220, 0.09, "square", 0.05, -80);
   },
   slash() {
-    if (!playSample("slash", 0.5)) beep(140, 0.08, "sawtooth", 0.05, -60);
+    if (!playSample("slash", 0.42, "melee")) beep(140, 0.08, "sawtooth", 0.05, -60);
   },
   impact() {
     const ids = ["impactA", "impactB", "impactC"] as const;
     const id = ids[impactCursor % ids.length] ?? "impactA";
     impactCursor += 1;
-    if (!playSample(id, 0.4)) beep(140, 0.08, "sawtooth", 0.05, -60);
+    if (!playSample(id, 0.34, "hit")) beep(140, 0.08, "sawtooth", 0.05, -60);
   },
   slain() {
-    if (!playSample("slain", 0.45)) beep(90, 0.2, "sawtooth", 0.05, -40);
+    if (!playSample("slain", 0.4, "kill")) beep(90, 0.2, "sawtooth", 0.05, -40);
   },
   draw() {
-    if (!playSample("draw", 0.4)) beep(480, 0.05, "square", 0.03);
+    if (!playSample("draw", 0.34, "draw")) beep(480, 0.05, "square", 0.03);
   },
   bow() {
-    if (!playSample("bow", 0.5)) beep(640, 0.07, "square", 0.04, 200);
-    window.setTimeout(() => {
-      if (!playSample("cock", 0.32)) beep(420, 0.06, "square", 0.03);
-    }, 220);
+    if (!playSample("bow", 0.44, "shot")) beep(640, 0.07, "square", 0.04, 200);
+    window.clearTimeout(cockTimer);
+    cockTimer = window.setTimeout(() => {
+      if (!playSample("cock", 0.26, "cock")) beep(420, 0.06, "square", 0.03);
+    }, 260);
   },
   hit() {
     this.slash();
@@ -159,7 +236,7 @@ export const sfx = {
     beep(780, 0.12, "square", 0.04);
   },
   dry() {
-    if (!playSample("empty", 0.4)) beep(90, 0.04, "square", 0.03);
+    if (!playSample("empty", 0.32, "dry")) beep(90, 0.04, "square", 0.03);
   },
   die() {
     beep(200, 0.35, "sawtooth", 0.05, -150);

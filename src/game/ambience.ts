@@ -1,4 +1,4 @@
-import { audioContext, readVolume, volumeScale } from "@/game/audio";
+import { applyVolume, audioContext, musicBus, readVolume } from "@/game/audio";
 
 type Role = "bed" | "clock" | "layer" | "step" | "stinger";
 
@@ -20,9 +20,9 @@ const CLIPS: Clip[] = [
   { id: "rats", file: "rats.mp3", role: "layer", gain: 0.07, weight: 1 },
   { id: "whisper", file: "whisper.mp3", role: "stinger", gain: 0.07, weight: 2 },
   { id: "eerie", file: "eerie.mp3", role: "layer", gain: 0.07, weight: 1 },
-  { id: "floorboards", file: "floorboards.mp3", role: "step", gain: 0.14, weight: 3 },
-  { id: "wood-floor", file: "wood-floor.mp3", role: "step", gain: 0.13, weight: 3 },
-  { id: "footsteps", file: "footsteps.mp3", role: "step", gain: 0.1, weight: 2 },
+  { id: "floorboards", file: "floorboards.mp3", role: "step", gain: 0.1, weight: 3 },
+  { id: "wood-floor", file: "wood-floor.mp3", role: "step", gain: 0.09, weight: 3 },
+  { id: "footsteps", file: "footsteps.mp3", role: "step", gain: 0.07, weight: 1 },
   { id: "window", file: "window.mp3", role: "stinger", gain: 0.11, weight: 3 },
   { id: "brass", file: "brass.mp3", role: "stinger", gain: 0.1, weight: 2 },
   { id: "heavy-wood", file: "heavy-wood.mp3", role: "stinger", gain: 0.12, weight: 3 },
@@ -40,7 +40,6 @@ let token = 0;
 let cache: Map<string, AudioBuffer> | null = null;
 let ctx: AudioContext | null = null;
 let bus: GainNode | null = null;
-let appliedVolume = "";
 let paused = false;
 let stepReadyAt = 0;
 let lastStep = "";
@@ -104,8 +103,8 @@ class Loop {
     const start = Math.max(when, ctx.currentTime + 0.02);
     const end = start + buffer.duration;
     gain.gain.setValueAtTime(0, start);
-    gain.gain.linearRampToValueAtTime(1, start + (first ? 1.3 : fade));
-    gain.gain.setValueAtTime(1, Math.max(start + fade + 0.05, end - fade));
+    gain.gain.linearRampToValueAtTime(1, start + (first ? 1.1 : fade));
+    gain.gain.linearRampToValueAtTime(1, Math.max(start + fade + 0.05, end - fade));
     gain.gain.linearRampToValueAtTime(0, end);
     src.start(start);
     src.stop(end + 0.05);
@@ -171,30 +170,45 @@ function pick(clips: Clip[], previous: string) {
   return bag[0]!;
 }
 
-function playOnce(buffer: AudioBuffer, level: number) {
+let stepVoice: AudioBufferSourceNode | null = null;
+let stingerUntil = 0;
+
+function playOnce(buffer: AudioBuffer, level: number, kind: "step" | "stinger") {
   if (!ctx || !bus) return;
+  const now = ctx.currentTime;
+  if (kind === "stinger" && now < stingerUntil) return;
+  if (kind === "step" && stepVoice) {
+    try {
+      stepVoice.stop();
+    } catch {
+      /* déjà fini */
+    }
+    stepVoice = null;
+  }
   const gain = ctx.createGain();
   const src = ctx.createBufferSource();
   src.buffer = buffer;
   src.connect(gain);
   gain.connect(bus);
-  const now = ctx.currentTime;
   const end = now + buffer.duration;
+  const release = Math.min(0.08, buffer.duration * 0.15);
   gain.gain.setValueAtTime(0, now);
-  gain.gain.linearRampToValueAtTime(level, now + 0.03);
-  gain.gain.setValueAtTime(level, Math.max(now + 0.06, end - 0.08));
+  gain.gain.linearRampToValueAtTime(level, now + 0.02);
+  gain.gain.linearRampToValueAtTime(level, Math.max(now + 0.05, end - release));
   gain.gain.linearRampToValueAtTime(0, end);
   src.start(now);
   src.stop(end + 0.02);
+  if (kind === "stinger") stingerUntil = end;
+  else {
+    stepVoice = src;
+    src.onended = () => {
+      if (stepVoice === src) stepVoice = null;
+    };
+  }
 }
 
 function syncVolume() {
-  if (!ctx || !bus) return;
-  const volume = readVolume();
-  if (volume === appliedVolume) return;
-  appliedVolume = volume;
-  bus.gain.cancelScheduledValues(ctx.currentTime);
-  bus.gain.setTargetAtTime(volumeScale(), ctx.currentTime, 0.08);
+  applyVolume();
 }
 
 function armLayer(buffers: Map<string, AudioBuffer>, loop: Loop, mine: number) {
@@ -217,7 +231,7 @@ function armStingers(buffers: Map<string, AudioBuffer>, mine: number) {
       const clip = pick(ofRole("stinger"), lastStinger);
       lastStinger = clip.id;
       const buffer = buffers.get(clip.id);
-      if (buffer) playOnce(buffer, clip.gain);
+      if (buffer) playOnce(buffer, clip.gain, "stinger");
     }
     armStingers(buffers, mine);
   }, 11000 + Math.random() * 11000);
@@ -232,6 +246,8 @@ function stopAll() {
     bus.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
   }
   bus = null;
+  stepVoice = null;
+  stingerUntil = 0;
   paused = false;
 }
 
@@ -250,11 +266,11 @@ export const ambience = {
     if (mine !== token) return;
     ctx = context;
     bus = context.createGain();
-    bus.connect(context.destination);
-    appliedVolume = readVolume();
+    bus.connect(musicBus());
+    applyVolume();
     const now = context.currentTime;
     bus.gain.setValueAtTime(0, now);
-    bus.gain.linearRampToValueAtTime(volumeScale(), now + 1.4);
+    bus.gain.linearRampToValueAtTime(1, now + 1.2);
 
     const bedClip = ofRole("bed")[0]!;
     const clockClip = ofRole("clock")[0]!;
@@ -281,7 +297,10 @@ export const ambience = {
   },
 
   setPaused(next: boolean) {
+    if (next === paused) return;
     paused = next;
+    if (!ctx || !bus) return;
+    bus.gain.setTargetAtTime(next ? 0.4 : 1, ctx.currentTime, 0.1);
   },
 
   step(speed: number) {
@@ -293,8 +312,7 @@ export const ambience = {
     const buffer = cache?.get(clip.id);
     if (!buffer) return;
     lastStep = clip.id;
-    playOnce(buffer, clip.gain);
-    const hold = buffer.duration < 2.4 ? 1700 : buffer.duration * 900;
-    stepReadyAt = now + hold;
+    playOnce(buffer, clip.gain, "step");
+    stepReadyAt = now + Math.max(900, buffer.duration * 1000 - 120);
   },
 };

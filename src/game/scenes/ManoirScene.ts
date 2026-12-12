@@ -59,6 +59,7 @@ export class ManoirScene extends Phaser.Scene {
   private hearts: Phaser.GameObjects.Image[] = [];
   private weaponIcon!: Phaser.GameObjects.Image;
   private hudText!: Phaser.GameObjects.Text;
+  private hudKey = "";
   private toast!: Phaser.GameObjects.Text;
   private overlay!: Phaser.GameObjects.Container;
   private startedAt = 0;
@@ -196,7 +197,7 @@ export class ManoirScene extends Phaser.Scene {
     });
 
     const cam = this.cameras.main;
-    cam.startFollow(this.player, true, 0.2, 0.2);
+    cam.startFollow(this.player, true, 0.28, 0.28);
     cam.setBounds(0, 0, worldW, worldH);
     cam.setDeadzone(48, 28);
     cam.roundPixels = true;
@@ -230,10 +231,13 @@ export class ManoirScene extends Phaser.Scene {
     this.iframes = Math.max(0, this.iframes - dt);
     this.swingCd = Math.max(0, this.swingCd - dt);
     if (this.iframes > 0) this.player.setAlpha(Math.sin(this.iframes / 40) > 0 ? 1 : 0.45);
-    else if (this.mode === "play") this.player.setAlpha(1);
-    this.player.setDepth(this.player.y);
-    this.shadow.setPosition(this.player.x, this.player.y + 2);
-    this.shadow.setDepth(this.player.y - 1);
+    else if (this.player.alpha !== 1 && this.mode === "play") this.player.setAlpha(1);
+    const py = this.player.y;
+    if (Math.abs(this.player.x - this.shadow.x) > 0.4 || Math.abs(py + 2 - this.shadow.y) > 0.4) {
+      this.player.setDepth(py);
+      this.shadow.setPosition(this.player.x, py + 2);
+      this.shadow.setDepth(py - 1);
+    }
     this.refreshHud();
   }
 
@@ -293,7 +297,7 @@ export class ManoirScene extends Phaser.Scene {
     const speed = this.attacking ? 62 : 104;
     const tx = nx * speed;
     const ty = ny * speed;
-    const blend = 1 - Math.exp(-dt / (mag > 0.15 ? 78 : 55));
+    const blend = 1 - Math.exp(-dt / (mag > 0.15 ? 56 : 40));
     if (this.iframes < 520) {
       this.vx += (tx - this.vx) * blend;
       this.vy += (ty - this.vy) * blend;
@@ -316,11 +320,12 @@ export class ManoirScene extends Phaser.Scene {
     if (this.pressedEdge("Digit2")) this.selectWeapon("bow");
 
     if (!this.attacking) {
+      const moving = Math.hypot(this.vx, this.vy) > 16;
       const name = DIR_NAME[this.facing] ?? "down";
-      if (Math.hypot(this.vx, this.vy) > 16) {
+      if (moving) {
         const key = `walk-${name}`;
         if (this.player.anims.currentAnim?.key !== key) this.player.play(key);
-      } else {
+      } else if (this.player.anims.isPlaying) {
         this.player.anims.stop();
         this.player.setTexture("hero-walk", this.facing * 6);
       }
@@ -471,15 +476,24 @@ export class ManoirScene extends Phaser.Scene {
       if (!foe.sprite.active) continue;
       foe.hurt = Math.max(0, foe.hurt - dt);
       foe.cooldown = Math.max(0, foe.cooldown - dt);
-      foe.sprite.setDepth(foe.sprite.y);
+      if (Math.abs(foe.sprite.depth - foe.sprite.y) > 0.5) foe.sprite.setDepth(foe.sprite.y);
       const base = foe.kind === "wolf" ? 0.68 : 0.58;
       const bob = foe.kind === "ghost" ? 1 + Math.sin(this.time.now / 240 + foe.sprite.x) * 0.045 : 1;
+      const tint = foe.hurt > 0 ? 0xffb4b4 : foe.attack === "windup" ? 0xffe2b0 : 0;
+      if (foe.sprite.getData("tint") !== tint) {
+        foe.sprite.setData("tint", tint);
+        if (tint) foe.sprite.setTint(tint);
+        else foe.sprite.clearTint();
+      }
+      const paint = (sx: number, sy: number) => {
+        if (Math.abs(foe.sprite.scaleX - sx) > 0.012 || Math.abs(foe.sprite.scaleY - sy) > 0.012) {
+          foe.sprite.setScale(sx, sy);
+        }
+      };
       if (foe.hurt > 0) {
-        foe.sprite.setTint(0xffb4b4);
-        foe.sprite.setScale(base, base * bob);
+        paint(base, base * bob);
         continue;
       }
-      foe.sprite.clearTint();
       const dx = this.player.x - foe.sprite.x;
       const dy = this.player.y - foe.sprite.y;
       const dist = Math.hypot(dx, dy) || 1;
@@ -487,8 +501,7 @@ export class ManoirScene extends Phaser.Scene {
       if (foe.attack === "windup") {
         foe.attackT -= dt;
         foe.sprite.setVelocity(0, 0);
-        foe.sprite.setTint(0xffe2b0);
-        foe.sprite.setScale(base * 1.08, base * bob * 0.94);
+        paint(base * 1.08, base * bob * 0.94);
         foe.facing = dominantDir(dx, dy, foe.facing);
         const key = `${foe.kind}-atk-${DIR_NAME[foe.facing]}`;
         if (foe.sprite.anims.currentAnim?.key !== key) foe.sprite.play(key);
@@ -505,7 +518,7 @@ export class ManoirScene extends Phaser.Scene {
 
       if (foe.attack === "strike") {
         foe.attackT -= dt;
-        foe.sprite.setScale(base * 1.04, base * bob);
+        paint(base * 1.04, base * bob);
         if (foe.attackT <= 0) {
           foe.attack = "recover";
           foe.attackT = foe.kind === "wolf" ? 280 : 360;
@@ -517,9 +530,9 @@ export class ManoirScene extends Phaser.Scene {
       if (foe.attack === "recover") {
         foe.attackT -= dt;
         foe.sprite.setVelocity(foe.vx * 0.2, foe.vy * 0.2);
-        foe.sprite.setScale(base, base * bob);
         const walk = `${foe.kind}-${DIR_NAME[foe.facing]}`;
         if (foe.sprite.anims.currentAnim?.key !== walk) foe.sprite.play(walk);
+        paint(base, base * bob);
         if (foe.attackT <= 0) {
           foe.attack = "idle";
           foe.cooldown = foe.kind === "wolf" ? 520 : 740;
@@ -556,7 +569,7 @@ export class ManoirScene extends Phaser.Scene {
       foe.vx += (tx - foe.vx) * blend;
       foe.vy += (ty - foe.vy) * blend;
       foe.sprite.setVelocity(foe.vx, foe.vy);
-      foe.sprite.setScale(base, base * bob);
+      paint(base, base * bob);
       if (Math.hypot(foe.vx, foe.vy) > 10) foe.facing = dominantDir(foe.vx, foe.vy, foe.facing);
       const anim = `${foe.kind}-${DIR_NAME[foe.facing]}`;
       if (foe.sprite.anims.currentAnim?.key !== anim) foe.sprite.play(anim);
@@ -768,6 +781,9 @@ export class ManoirScene extends Phaser.Scene {
   }
 
   private refreshHud() {
+    const key = `${this.quarters}|${this.weapon}|${this.ammo}|${this.monstersLeft}|${this.mode}`;
+    if (key === this.hudKey) return;
+    this.hudKey = key;
     for (let i = 0; i < 3; i++) {
       const fill = Math.min(4, Math.max(0, this.quarters - i * 4));
       const frame = fill === 4 ? 0 : fill === 3 ? 1 : fill === 2 ? 2 : fill === 1 ? 3 : 4;
