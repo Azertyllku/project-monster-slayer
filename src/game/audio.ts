@@ -45,8 +45,10 @@ type Mix = {
   sfx: GainNode;
 };
 
+type SlotVoice = { src: AudioBufferSourceNode; gain: GainNode; level: number };
+
 let mix: Mix | null = null;
-const slots = new Map<string, AudioBufferSourceNode>();
+const slots = new Map<string, SlotVoice>();
 let duckTimer = 0;
 
 function ensureMix(): Mix {
@@ -99,13 +101,19 @@ function duckMusic() {
 
 function stopSlot(slot: string) {
   const prev = slots.get(slot);
-  if (!prev) return;
+  if (!prev || !mix) return;
+  slots.delete(slot);
+  const now = mix.ctx.currentTime;
+  const cut = 0.04;
+  const param = prev.gain.gain;
+  param.cancelScheduledValues(now);
+  param.setValueAtTime(prev.level, now);
+  param.linearRampToValueAtTime(0, now + cut);
   try {
-    prev.stop();
+    prev.src.stop(now + cut);
   } catch {
     /* déjà terminé */
   }
-  slots.delete(slot);
 }
 
 function beep(freq: number, dur: number, type: OscillatorType, gain: number, slide = 0) {
@@ -188,10 +196,10 @@ function playSample(id: WeaponClip, level: number, slot: string) {
   amp.gain.linearRampToValueAtTime(level, Math.max(now + 0.03, end - release));
   amp.gain.linearRampToValueAtTime(0, end);
   src.start(now);
-  src.stop(end + 0.02);
-  slots.set(slot, src);
+  slots.set(slot, { src, gain: amp, level });
   src.onended = () => {
-    if (slots.get(slot) === src) slots.delete(slot);
+    const current = slots.get(slot);
+    if (current?.src === src) slots.delete(slot);
   };
   duckMusic();
   return true;

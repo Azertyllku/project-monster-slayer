@@ -76,18 +76,17 @@ class Loop {
   private fadeVoices() {
     if (!ctx) return;
     const now = ctx.currentTime;
+    const cut = 0.16;
     for (const voice of this.voices) {
-      voice.gain.gain.cancelScheduledValues(now);
-      voice.gain.gain.setValueAtTime(voice.gain.gain.value, now);
-      voice.gain.gain.linearRampToValueAtTime(0, now + 0.7);
-      const src = voice.src;
-      later(() => {
-        try {
-          src.stop();
-        } catch {
-          /* already ended */
-        }
-      }, 760);
+      const param = voice.gain.gain;
+      param.cancelScheduledValues(now);
+      param.setValueAtTime(1, now);
+      param.linearRampToValueAtTime(0, now + cut);
+      try {
+        voice.src.stop(now + cut);
+      } catch {
+        /* already ended */
+      }
     }
     this.voices = [];
   }
@@ -107,7 +106,6 @@ class Loop {
     gain.gain.linearRampToValueAtTime(1, Math.max(start + fade + 0.05, end - fade));
     gain.gain.linearRampToValueAtTime(0, end);
     src.start(start);
-    src.stop(end + 0.05);
     const voice = { src, gain };
     this.voices.push(voice);
     src.onended = () => {
@@ -170,19 +168,29 @@ function pick(clips: Clip[], previous: string) {
   return bag[0]!;
 }
 
-let stepVoice: AudioBufferSourceNode | null = null;
+let stepVoice: { src: AudioBufferSourceNode; gain: GainNode; level: number } | null = null;
 let stingerUntil = 0;
+
+function cutVoice(voice: { src: AudioBufferSourceNode; gain: GainNode; level: number }, seconds: number) {
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const param = voice.gain.gain;
+  param.cancelScheduledValues(now);
+  param.setValueAtTime(voice.level, now);
+  param.linearRampToValueAtTime(0, now + seconds);
+  try {
+    voice.src.stop(now + seconds);
+  } catch {
+    /* déjà fini */
+  }
+}
 
 function playOnce(buffer: AudioBuffer, level: number, kind: "step" | "stinger") {
   if (!ctx || !bus) return;
   const now = ctx.currentTime;
   if (kind === "stinger" && now < stingerUntil) return;
   if (kind === "step" && stepVoice) {
-    try {
-      stepVoice.stop();
-    } catch {
-      /* déjà fini */
-    }
+    cutVoice(stepVoice, 0.05);
     stepVoice = null;
   }
   const gain = ctx.createGain();
@@ -197,12 +205,12 @@ function playOnce(buffer: AudioBuffer, level: number, kind: "step" | "stinger") 
   gain.gain.linearRampToValueAtTime(level, Math.max(now + 0.05, end - release));
   gain.gain.linearRampToValueAtTime(0, end);
   src.start(now);
-  src.stop(end + 0.02);
   if (kind === "stinger") stingerUntil = end;
   else {
-    stepVoice = src;
+    const voice = { src, gain, level };
+    stepVoice = voice;
     src.onended = () => {
-      if (stepVoice === src) stepVoice = null;
+      if (stepVoice === voice) stepVoice = null;
     };
   }
 }
@@ -246,6 +254,7 @@ function stopAll() {
     bus.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
   }
   bus = null;
+  if (stepVoice) cutVoice(stepVoice, 0.05);
   stepVoice = null;
   stingerUntil = 0;
   paused = false;
