@@ -22,6 +22,10 @@ export function writeVolume(value: Volume) {
   }
 }
 
+export function volumeScale(): number {
+  return LEVEL[readVolume()];
+}
+
 export function cycleVolume(value: Volume): Volume {
   if (value === "normal") return "low";
   if (value === "low") return "off";
@@ -32,6 +36,12 @@ export function unlockAudio() {
   if (typeof window === "undefined") return;
   if (!ctx) ctx = new AudioContext();
   if (ctx.state === "suspended") void ctx.resume();
+}
+
+export function audioContext(): AudioContext {
+  unlockAudio();
+  if (!ctx) throw new Error("Audio indisponible");
+  return ctx;
 }
 
 function beep(freq: number, dur: number, type: OscillatorType, gain: number, slide = 0) {

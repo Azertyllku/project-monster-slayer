@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { sfx } from "@/game/audio";
+import { ambience } from "@/game/ambience";
 import { TILE, manorMap, type Cell } from "@/game/map";
 import type { ControlsProbe } from "@/game/probe";
 
@@ -209,10 +210,13 @@ export class ManoirScene extends Phaser.Scene {
     canvas.tabIndex = 0;
     canvas.focus();
     this.say("Éliminez les monstres. La porte de l'est s'ouvrira.");
+    ambience.start();
+    this.events.once("shutdown", () => ambience.stop());
   }
 
   update(_time: number, delta: number) {
     const dt = Math.min(delta, 50);
+    ambience.setPaused(this.mode !== "play");
     if (this.mode === "paused") return;
     if (this.mode === "play") {
       this.readMove(dt);
@@ -220,6 +224,7 @@ export class ManoirScene extends Phaser.Scene {
       this.tickFoes(dt);
       this.tickBolts(dt);
       this.tickSword();
+      ambience.step(Math.hypot(this.vx, this.vy));
     }
     this.iframes = Math.max(0, this.iframes - dt);
     this.swingCd = Math.max(0, this.swingCd - dt);
