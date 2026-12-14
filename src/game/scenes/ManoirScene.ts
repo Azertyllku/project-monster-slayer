@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { loadWeaponSfx, sfx } from "@/game/audio";
+import { loadWeaponSfx, releaseSfx, sfx } from "@/game/audio";
 import { ambience } from "@/game/ambience";
 import { TILE, manorMap, type Cell } from "@/game/map";
 import type { ControlsProbe } from "@/game/probe";
@@ -213,7 +213,10 @@ export class ManoirScene extends Phaser.Scene {
     this.say("Éliminez les monstres. La porte de l'est s'ouvrira.");
     ambience.start();
     void loadWeaponSfx();
-    this.events.once("shutdown", () => ambience.stop());
+    this.events.once("shutdown", () => {
+      ambience.stop();
+      releaseSfx();
+    });
   }
 
   update(_time: number, delta: number) {

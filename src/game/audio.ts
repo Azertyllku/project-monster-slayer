@@ -238,30 +238,48 @@ let weaponBank: Map<string, AudioBuffer> | null = null;
 let weaponLoad: Promise<void> | null = null;
 let impactCursor = 0;
 let cockTimer = 0;
+let useTimer = 0;
 let strideAt = 0;
 let strideCursor = 0;
 let breathAt = 0;
 
+const SOON: WeaponClip[] = ["swing", "slash", "bow", "empty", "grunt", "dying", "fall", "loot", "impactA"];
+
+async function decodeOne(context: AudioContext, id: string, file: string) {
+  try {
+    const response = await fetch(`${import.meta.env.BASE_URL}assets/sfx/${file}`);
+    if (!response.ok) return;
+    const copy = (await response.arrayBuffer()).slice(0);
+    weaponBank?.set(id, await context.decodeAudioData(copy));
+  } catch {
+    /* le bip de secours couvre un fichier manquant */
+  }
+}
+
 export function loadWeaponSfx() {
-  if (weaponBank || weaponLoad) return weaponLoad ?? Promise.resolve();
+  if (weaponLoad) return weaponLoad;
+  weaponBank = new Map();
   weaponLoad = (async () => {
     const context = audioContext();
-    const entries: [string, AudioBuffer][] = [];
-    await Promise.all(
-      Object.entries(WEAPON_FILES).map(async ([id, file]) => {
-        try {
-          const response = await fetch(`${import.meta.env.BASE_URL}assets/sfx/${file}`);
-          if (!response.ok) return;
-          const copy = (await response.arrayBuffer()).slice(0);
-          entries.push([id, await context.decodeAudioData(copy)]);
-        } catch {
-          /* le bip de secours couvre un fichier manquant */
-        }
-      }),
-    );
-    weaponBank = new Map(entries);
+    const entries = Object.entries(WEAPON_FILES) as [WeaponClip, string][];
+    const soon = entries.filter(([id]) => SOON.includes(id));
+    const later = entries.filter(([id]) => !SOON.includes(id));
+    await Promise.all(soon.map(([id, file]) => decodeOne(context, id, file)));
+    for (let index = 0; index < later.length; index += 4) {
+      await new Promise((resolve) => window.setTimeout(resolve, 32));
+      await Promise.all(later.slice(index, index + 4).map(([id, file]) => decodeOne(context, id, file)));
+    }
   })();
   return weaponLoad;
+}
+
+export function releaseSfx() {
+  window.clearTimeout(cockTimer);
+  window.clearTimeout(useTimer);
+  window.clearTimeout(duckTimer);
+  for (const voice of [...slots.values()]) fadeVoice(voice);
+  strideAt = 0;
+  breathAt = 0;
 }
 
 function playSample(id: WeaponClip, level: number, slot: string, priority: number) {
@@ -288,6 +306,8 @@ function playSample(id: WeaponClip, level: number, slot: string, priority: numbe
   slots.set(slot, voice);
   src.onended = () => {
     if (slots.get(slot) === voice) slots.delete(slot);
+    src.disconnect();
+    amp.disconnect();
     retuneMusic();
   };
   return true;
@@ -333,7 +353,8 @@ export const sfx = {
     preempt(32, 200);
     if (kind === "heart") {
       if (!playSample("cork", 0.42, "use", 32)) beep(520, 0.08, "square", 0.04);
-      window.setTimeout(() => {
+      window.clearTimeout(useTimer);
+      useTimer = window.setTimeout(() => {
         if (!playSample("use", 0.3, "use", 32)) beep(780, 0.1, "square", 0.03);
       }, 160);
       return;

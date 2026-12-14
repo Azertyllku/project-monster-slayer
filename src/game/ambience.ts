@@ -1,6 +1,6 @@
 import { allowAmbience, applyVolume, audioContext, musicBus, onAudioYield, readVolume } from "@/game/audio";
 
-type Role = "bed" | "clock" | "layer" | "step" | "stinger";
+type Role = "bed" | "clock" | "layer" | "stinger";
 
 type Clip = {
   id: string;
@@ -20,9 +20,6 @@ const CLIPS: Clip[] = [
   { id: "rats", file: "rats.mp3", role: "layer", gain: 0.07, weight: 1 },
   { id: "whisper", file: "whisper.mp3", role: "stinger", gain: 0.07, weight: 2 },
   { id: "eerie", file: "eerie.mp3", role: "layer", gain: 0.07, weight: 1 },
-  { id: "floorboards", file: "floorboards.mp3", role: "step", gain: 0.1, weight: 3 },
-  { id: "wood-floor", file: "wood-floor.mp3", role: "step", gain: 0.09, weight: 3 },
-  { id: "footsteps", file: "footsteps.mp3", role: "step", gain: 0.07, weight: 1 },
   { id: "window", file: "window.mp3", role: "stinger", gain: 0.11, weight: 3 },
   { id: "brass", file: "brass.mp3", role: "stinger", gain: 0.1, weight: 2 },
   { id: "heavy-wood", file: "heavy-wood.mp3", role: "stinger", gain: 0.12, weight: 3 },
@@ -41,8 +38,6 @@ let cache: Map<string, AudioBuffer> | null = null;
 let ctx: AudioContext | null = null;
 let bus: GainNode | null = null;
 let paused = false;
-let stepReadyAt = 0;
-let lastStep = "";
 let lastStinger = "";
 let lastLayer = "";
 const timers = new Set<number>();
@@ -110,6 +105,8 @@ class Loop {
     this.voices.push(voice);
     src.onended = () => {
       this.voices = this.voices.filter((item) => item !== voice);
+      src.disconnect();
+      gain.disconnect();
     };
     const wait = Math.max(90, (end - fade - ctx.currentTime) * 1000);
     later(() => this.schedule(buffer, end - fade, generation, false), wait);
@@ -133,23 +130,34 @@ function fileUrl(file: string) {
   return `${import.meta.env.BASE_URL}assets/ambience/${file}`;
 }
 
-async function loadBuffers(context: AudioContext) {
-  if (cache) return cache;
-  const entries: [string, AudioBuffer][] = [];
-  await Promise.all(
-    CLIPS.map(async (clip) => {
-      try {
-        const response = await fetch(fileUrl(clip.file));
-        if (!response.ok) return;
-        const copy = (await response.arrayBuffer()).slice(0);
-        entries.push([clip.id, await context.decodeAudioData(copy)]);
-      } catch {
-        /* un clip manquant ne coupe pas le reste */
-      }
-    }),
-  );
-  cache = new Map(entries);
+async function decodeClip(context: AudioContext, clip: Clip) {
+  if (cache?.has(clip.id)) return;
+  try {
+    const response = await fetch(fileUrl(clip.file));
+    if (!response.ok) return;
+    const copy = (await response.arrayBuffer()).slice(0);
+    cache?.set(clip.id, await context.decodeAudioData(copy));
+  } catch {
+    /* un clip manquant ne coupe pas le reste */
+  }
+}
+
+async function loadEssential(context: AudioContext) {
+  if (!cache) cache = new Map();
+  const essential = CLIPS.filter((clip) => clip.id === "bed" || clip.id === "clock" || clip.id === "wind");
+  await Promise.all(essential.map((clip) => decodeClip(context, clip)));
   return cache;
+}
+
+function loadRest(context: AudioContext, mine: number) {
+  const rest = CLIPS.filter((clip) => !cache?.has(clip.id));
+  void (async () => {
+    for (let index = 0; index < rest.length; index += 3) {
+      if (mine !== token) return;
+      await Promise.all(rest.slice(index, index + 3).map((clip) => decodeClip(context, clip)));
+      await new Promise((resolve) => window.setTimeout(resolve, 40));
+    }
+  })();
 }
 
 function ofRole(role: Role) {
@@ -214,11 +222,15 @@ function playOnce(buffer: AudioBuffer, level: number, kind: "step" | "stinger") 
     stingerUntil = end;
     src.onended = () => {
       if (stingerVoice === voice) stingerVoice = null;
+      src.disconnect();
+      gain.disconnect();
     };
   } else {
     stepVoice = voice;
     src.onended = () => {
       if (stepVoice === voice) stepVoice = null;
+      src.disconnect();
+      gain.disconnect();
     };
   }
 }
@@ -229,10 +241,6 @@ onAudioYield(() => {
   if (stingerVoice) cutVoice(stingerVoice, 0.05);
   stingerVoice = null;
 });
-
-function syncVolume() {
-  applyVolume();
-}
 
 function armLayer(buffers: Map<string, AudioBuffer>, loop: Loop, mine: number) {
   later(() => {
@@ -288,7 +296,7 @@ export const ambience = {
   async run(mine: number) {
     const context = audioContext();
     void context.resume();
-    const buffers = await loadBuffers(context);
+    const buffers = await loadEssential(context);
     if (mine !== token) return;
     ctx = context;
     bus = context.createGain();
@@ -300,7 +308,7 @@ export const ambience = {
 
     const bedClip = ofRole("bed")[0]!;
     const clockClip = ofRole("clock")[0]!;
-    const firstLayer = pick(ofRole("layer"), "");
+    const firstLayer = CLIPS.find((clip) => clip.id === "wind")!;
     lastLayer = firstLayer.id;
     const bedBuffer = buffers.get(bedClip.id);
     const clockBuffer = buffers.get(clockClip.id);
@@ -313,6 +321,7 @@ export const ambience = {
     bedLoop.play(bedBuffer, bedClip.gain);
     clockLoop.play(clockBuffer, clockClip.gain);
     layerLoop.play(layerBuffer, firstLayer.gain);
+    loadRest(context, mine);
     armLayer(buffers, layerLoop, mine);
     armStingers(buffers, mine);
   },
@@ -327,18 +336,5 @@ export const ambience = {
     paused = next;
     if (!ctx || !bus) return;
     bus.gain.setTargetAtTime(next ? 0.4 : 1, ctx.currentTime, 0.1);
-  },
-
-  step(speed: number) {
-    syncVolume();
-    if (!ctx || paused || speed < 28) return;
-    const now = performance.now();
-    if (now < stepReadyAt) return;
-    const clip = pick(ofRole("step"), lastStep);
-    const buffer = cache?.get(clip.id);
-    if (!buffer) return;
-    lastStep = clip.id;
-    playOnce(buffer, clip.gain, "step");
-    stepReadyAt = now + Math.max(900, buffer.duration * 1000 - 120);
   },
 };
