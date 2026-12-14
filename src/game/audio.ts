@@ -215,6 +215,21 @@ const WEAPON_FILES = {
   impactB: "impact-b.mp3",
   impactC: "impact-c.mp3",
   slain: "monster-death.mp3",
+  grunt: "hero-grunt.mp3",
+  dying: "hero-dying.mp3",
+  fall: "hero-fall.mp3",
+  breath: "hero-breath.mp3",
+  pant: "hero-pant.mp3",
+  loot: "hero-pickup.mp3",
+  satchel: "hero-satchel.mp3",
+  cork: "hero-cork.mp3",
+  use: "hero-use.mp3",
+  tactile: "hero-ui.mp3",
+  boots: "hero-boots.mp3",
+  bootsSlow: "hero-boots-slow.mp3",
+  bootsCareful: "hero-boots-careful.mp3",
+  bootsRun: "hero-boots-run.mp3",
+  bootsSoft: "hero-boots-soft.mp3",
 } as const;
 
 type WeaponClip = keyof typeof WEAPON_FILES;
@@ -223,6 +238,9 @@ let weaponBank: Map<string, AudioBuffer> | null = null;
 let weaponLoad: Promise<void> | null = null;
 let impactCursor = 0;
 let cockTimer = 0;
+let strideAt = 0;
+let strideCursor = 0;
+let breathAt = 0;
 
 export function loadWeaponSfx() {
   if (weaponBank || weaponLoad) return weaponLoad ?? Promise.resolve();
@@ -250,6 +268,7 @@ function playSample(id: WeaponClip, level: number, slot: string, priority: numbe
   if (volumeScale() === 0) return true;
   const buffer = weaponBank?.get(id);
   if (!buffer) return false;
+  if (priority < 30 && highest() >= 35) return true;
   if (!claim(slot, priority)) return true;
   const bus = ensureMix();
   const amp = bus.ctx.createGain();
@@ -276,7 +295,7 @@ function playSample(id: WeaponClip, level: number, slot: string, priority: numbe
 export const sfx = {
   ui() {
     if (!allowAmbience("stinger")) return;
-    beep(660, 0.04, "square", 0.03);
+    if (!playSample("tactile", 0.3, "ui", 20)) beep(660, 0.04, "square", 0.03);
   },
   swing() {
     if (!playSample("swing", 0.46, "swing", 55)) beep(220, 0.09, "square", 0.05, -80);
@@ -308,19 +327,56 @@ export const sfx = {
   },
   hurt() {
     preempt(84, 240);
-    beep(180, 0.16, "triangle", 0.06, -100);
+    if (!playSample("grunt", 0.5, "hurt", 84)) beep(180, 0.16, "triangle", 0.06, -100);
   },
-  pickup() {
-    preempt(30, 180);
-    beep(520, 0.08, "square", 0.04);
-    beep(780, 0.12, "square", 0.04);
+  pickup(kind: "item" | "heart" | "bow" | "door" = "item") {
+    preempt(32, 200);
+    if (kind === "heart") {
+      if (!playSample("cork", 0.42, "use", 32)) beep(520, 0.08, "square", 0.04);
+      window.setTimeout(() => {
+        if (!playSample("use", 0.3, "use", 32)) beep(780, 0.1, "square", 0.03);
+      }, 160);
+      return;
+    }
+    if (kind === "bow") {
+      if (!playSample("satchel", 0.4, "loot", 32)) beep(520, 0.08, "square", 0.04);
+      return;
+    }
+    if (!playSample("loot", 0.4, "loot", 30)) {
+      beep(520, 0.08, "square", 0.04);
+      beep(780, 0.12, "square", 0.04);
+    }
   },
   dry() {
     if (!playSample("empty", 0.32, "dry", 50)) beep(90, 0.04, "square", 0.03);
   },
   die() {
-    preempt(100, 500);
-    beep(200, 0.35, "sawtooth", 0.05, -150);
+    preempt(100, 700);
+    const fell = playSample("fall", 0.4, "fall", 96);
+    const died = playSample("dying", 0.5, "death", 100);
+    if (!fell && !died) beep(200, 0.35, "sawtooth", 0.05, -150);
+  },
+  body(speed: number, wounded: boolean) {
+    const now = performance.now();
+    if (speed >= 28 && now >= strideAt) {
+      const ids =
+        speed > 92
+          ? (["bootsRun", "boots"] as const)
+          : speed > 58
+            ? (["boots", "bootsSoft", "bootsSlow"] as const)
+            : (["bootsCareful", "bootsSlow"] as const);
+      const id = ids[strideCursor % ids.length] ?? "boots";
+      strideCursor += 1;
+      if (playSample(id, 0.2, "stride", 12)) {
+        const dur = weaponBank?.get(id)?.duration ?? 1.2;
+        strideAt = now + Math.max(480, dur * 1000 - 80);
+      }
+    }
+    if (!wounded || now < breathAt) return;
+    const id = speed >= 28 ? "pant" : "breath";
+    if (!playSample(id, 0.16, "breath", 18)) return;
+    const dur = weaponBank?.get(id)?.duration ?? 3;
+    breathAt = now + dur * 1000 + 500;
   },
   win() {
     preempt(100, 700);

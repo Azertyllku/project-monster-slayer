@@ -226,7 +226,7 @@ export class ManoirScene extends Phaser.Scene {
       this.tickFoes(dt);
       this.tickBolts(dt);
       this.tickSword();
-      ambience.step(Math.hypot(this.vx, this.vy));
+      sfx.body(Math.hypot(this.vx, this.vy), this.quarters <= 4);
     }
     this.iframes = Math.max(0, this.iframes - dt);
     this.swingCd = Math.max(0, this.swingCd - dt);
@@ -632,7 +632,7 @@ export class ManoirScene extends Phaser.Scene {
       const face = door.getData("face") as Phaser.GameObjects.Image | undefined;
       face?.setFrame(7);
     }
-    sfx.pickup();
+    sfx.pickup("door");
     this.say("La porte de l'est est ouverte.");
   }
 
@@ -660,9 +660,9 @@ export class ManoirScene extends Phaser.Scene {
 
   private takePickup(sprite: Phaser.Physics.Arcade.Sprite) {
     if (!sprite.active) return;
-    const kind = sprite.getData("kind") as string;
     sprite.disableBody(true, true);
-    sfx.pickup();
+    const kind = sprite.getData("kind") as string;
+    sfx.pickup(kind === "heart" ? "heart" : kind === "bow" ? "bow" : "item");
     if (kind === "heart") {
       this.quarters = Math.min(MAX_Q, this.quarters + 4);
       this.say("Un cœur se reforme.");
