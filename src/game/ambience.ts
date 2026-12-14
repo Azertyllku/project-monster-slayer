@@ -1,4 +1,4 @@
-import { applyVolume, audioContext, musicBus, readVolume } from "@/game/audio";
+import { allowAmbience, applyVolume, audioContext, musicBus, onAudioYield, readVolume } from "@/game/audio";
 
 type Role = "bed" | "clock" | "layer" | "step" | "stinger";
 
@@ -169,6 +169,7 @@ function pick(clips: Clip[], previous: string) {
 }
 
 let stepVoice: { src: AudioBufferSourceNode; gain: GainNode; level: number } | null = null;
+let stingerVoice: { src: AudioBufferSourceNode; gain: GainNode; level: number } | null = null;
 let stingerUntil = 0;
 
 function cutVoice(voice: { src: AudioBufferSourceNode; gain: GainNode; level: number }, seconds: number) {
@@ -187,6 +188,7 @@ function cutVoice(voice: { src: AudioBufferSourceNode; gain: GainNode; level: nu
 
 function playOnce(buffer: AudioBuffer, level: number, kind: "step" | "stinger") {
   if (!ctx || !bus) return;
+  if (!allowAmbience(kind)) return;
   const now = ctx.currentTime;
   if (kind === "stinger" && now < stingerUntil) return;
   if (kind === "step" && stepVoice) {
@@ -205,15 +207,28 @@ function playOnce(buffer: AudioBuffer, level: number, kind: "step" | "stinger") 
   gain.gain.linearRampToValueAtTime(level, Math.max(now + 0.05, end - release));
   gain.gain.linearRampToValueAtTime(0, end);
   src.start(now);
-  if (kind === "stinger") stingerUntil = end;
-  else {
-    const voice = { src, gain, level };
+  const voice = { src, gain, level };
+  if (kind === "stinger") {
+    if (stingerVoice) cutVoice(stingerVoice, 0.06);
+    stingerVoice = voice;
+    stingerUntil = end;
+    src.onended = () => {
+      if (stingerVoice === voice) stingerVoice = null;
+    };
+  } else {
     stepVoice = voice;
     src.onended = () => {
       if (stepVoice === voice) stepVoice = null;
     };
   }
 }
+
+onAudioYield(() => {
+  if (stepVoice) cutVoice(stepVoice, 0.04);
+  stepVoice = null;
+  if (stingerVoice) cutVoice(stingerVoice, 0.05);
+  stingerVoice = null;
+});
 
 function syncVolume() {
   applyVolume();
@@ -256,6 +271,8 @@ function stopAll() {
   bus = null;
   if (stepVoice) cutVoice(stepVoice, 0.05);
   stepVoice = null;
+  if (stingerVoice) cutVoice(stingerVoice, 0.05);
+  stingerVoice = null;
   stingerUntil = 0;
   paused = false;
 }

@@ -45,11 +45,108 @@ type Mix = {
   sfx: GainNode;
 };
 
-type SlotVoice = { src: AudioBufferSourceNode; gain: GainNode; level: number };
+type SlotVoice = { src: AudioBufferSourceNode; gain: GainNode; level: number; priority: number };
 
 let mix: Mix | null = null;
 const slots = new Map<string, SlotVoice>();
 let duckTimer = 0;
+let floorPriority = 0;
+let floorUntil = 0;
+let yieldListener: (() => void) | null = null;
+const MAX_VOICES = 3;
+
+function highest() {
+  let top = performance.now() < floorUntil ? floorPriority : 0;
+  for (const voice of slots.values()) top = Math.max(top, voice.priority);
+  return top;
+}
+
+function raiseFloor(priority: number, ms: number) {
+  const now = performance.now();
+  if (now > floorUntil || priority >= floorPriority) {
+    floorPriority = priority;
+    floorUntil = now + ms;
+  }
+}
+
+function musicLevel(priority: number) {
+  if (priority >= 84) return 0.38;
+  if (priority >= 55) return 0.64;
+  if (priority >= 30) return 0.82;
+  return 1;
+}
+
+function retuneMusic() {
+  if (!mix) return;
+  mix.music.gain.setTargetAtTime(musicLevel(highest()), mix.ctx.currentTime, 0.1);
+}
+
+function duckFor(priority: number) {
+  const bus = ensureMix();
+  bus.music.gain.cancelScheduledValues(bus.ctx.currentTime);
+  bus.music.gain.setTargetAtTime(musicLevel(priority), bus.ctx.currentTime, 0.02);
+  window.clearTimeout(duckTimer);
+  duckTimer = window.setTimeout(retuneMusic, 380);
+}
+
+function fadeVoice(voice: SlotVoice) {
+  if (!mix) return;
+  for (const [slot, current] of slots) {
+    if (current === voice) slots.delete(slot);
+  }
+  const now = mix.ctx.currentTime;
+  const cut = 0.04;
+  const param = voice.gain.gain;
+  param.cancelScheduledValues(now);
+  param.setValueAtTime(voice.level, now);
+  param.linearRampToValueAtTime(0, now + cut);
+  try {
+    voice.src.stop(now + cut);
+  } catch {
+    /* déjà terminé */
+  }
+}
+
+function claim(slot: string, priority: number) {
+  ensureMix();
+  const prev = slots.get(slot);
+  if (prev && prev.priority > priority) return false;
+  for (const voice of [...slots.values()]) {
+    if (voice !== prev && voice.priority <= priority - 20) fadeVoice(voice);
+  }
+  let others = [...slots.values()].filter((voice) => voice !== prev);
+  while (others.length >= MAX_VOICES) {
+    others.sort((a, b) => a.priority - b.priority);
+    const victim = others[0];
+    if (!victim || victim.priority > priority) return false;
+    fadeVoice(victim);
+    others = others.filter((voice) => voice !== victim);
+  }
+  if (prev) fadeVoice(prev);
+  raiseFloor(priority, 320);
+  if (priority >= 50) yieldListener?.();
+  duckFor(priority);
+  return true;
+}
+
+export function onAudioYield(fn: () => void) {
+  yieldListener = fn;
+}
+
+export function allowAmbience(kind: "step" | "stinger") {
+  const top = highest();
+  return kind === "step" ? top < 35 : top < 30;
+}
+
+function preempt(priority: number, holdMs: number) {
+  ensureMix();
+  raiseFloor(priority, holdMs);
+  for (const voice of [...slots.values()]) {
+    if (voice.priority < priority) fadeVoice(voice);
+  }
+  if (priority >= 50) yieldListener?.();
+  duckFor(priority);
+}
 
 function ensureMix(): Mix {
   unlockAudio();
@@ -86,34 +183,6 @@ export function musicBus(): GainNode {
 export function applyVolume() {
   if (!mix) return;
   mix.master.gain.setTargetAtTime(volumeScale(), mix.ctx.currentTime, 0.06);
-}
-
-function duckMusic() {
-  const bus = ensureMix();
-  bus.music.gain.cancelScheduledValues(bus.ctx.currentTime);
-  bus.music.gain.setTargetAtTime(0.68, bus.ctx.currentTime, 0.02);
-  window.clearTimeout(duckTimer);
-  duckTimer = window.setTimeout(() => {
-    if (!mix) return;
-    mix.music.gain.setTargetAtTime(1, mix.ctx.currentTime, 0.14);
-  }, 420);
-}
-
-function stopSlot(slot: string) {
-  const prev = slots.get(slot);
-  if (!prev || !mix) return;
-  slots.delete(slot);
-  const now = mix.ctx.currentTime;
-  const cut = 0.04;
-  const param = prev.gain.gain;
-  param.cancelScheduledValues(now);
-  param.setValueAtTime(prev.level, now);
-  param.linearRampToValueAtTime(0, now + cut);
-  try {
-    prev.src.stop(now + cut);
-  } catch {
-    /* déjà terminé */
-  }
 }
 
 function beep(freq: number, dur: number, type: OscillatorType, gain: number, slide = 0) {
@@ -177,12 +246,12 @@ export function loadWeaponSfx() {
   return weaponLoad;
 }
 
-function playSample(id: WeaponClip, level: number, slot: string) {
-  if (volumeScale() === 0) return false;
+function playSample(id: WeaponClip, level: number, slot: string, priority: number) {
+  if (volumeScale() === 0) return true;
   const buffer = weaponBank?.get(id);
   if (!buffer) return false;
+  if (!claim(slot, priority)) return true;
   const bus = ensureMix();
-  stopSlot(slot);
   const amp = bus.ctx.createGain();
   const src = bus.ctx.createBufferSource();
   src.buffer = buffer;
@@ -196,60 +265,65 @@ function playSample(id: WeaponClip, level: number, slot: string) {
   amp.gain.linearRampToValueAtTime(level, Math.max(now + 0.03, end - release));
   amp.gain.linearRampToValueAtTime(0, end);
   src.start(now);
-  slots.set(slot, { src, gain: amp, level });
+  const voice = { src, gain: amp, level, priority };
+  slots.set(slot, voice);
   src.onended = () => {
-    const current = slots.get(slot);
-    if (current?.src === src) slots.delete(slot);
+    if (slots.get(slot) === voice) slots.delete(slot);
+    retuneMusic();
   };
-  duckMusic();
   return true;
 }
 export const sfx = {
   ui() {
+    if (!allowAmbience("stinger")) return;
     beep(660, 0.04, "square", 0.03);
   },
   swing() {
-    if (!playSample("swing", 0.46, "swing")) beep(220, 0.09, "square", 0.05, -80);
+    if (!playSample("swing", 0.46, "swing", 55)) beep(220, 0.09, "square", 0.05, -80);
   },
   slash() {
-    if (!playSample("slash", 0.42, "melee")) beep(140, 0.08, "sawtooth", 0.05, -60);
+    if (!playSample("slash", 0.42, "melee", 62)) beep(140, 0.08, "sawtooth", 0.05, -60);
   },
   impact() {
     const ids = ["impactA", "impactB", "impactC"] as const;
     const id = ids[impactCursor % ids.length] ?? "impactA";
     impactCursor += 1;
-    if (!playSample(id, 0.34, "hit")) beep(140, 0.08, "sawtooth", 0.05, -60);
+    if (!playSample(id, 0.34, "hit", 62)) beep(140, 0.08, "sawtooth", 0.05, -60);
   },
   slain() {
-    if (!playSample("slain", 0.4, "kill")) beep(90, 0.2, "sawtooth", 0.05, -40);
+    if (!playSample("slain", 0.4, "kill", 72)) beep(90, 0.2, "sawtooth", 0.05, -40);
   },
   draw() {
-    if (!playSample("draw", 0.34, "draw")) beep(480, 0.05, "square", 0.03);
+    if (!playSample("draw", 0.34, "draw", 35)) beep(480, 0.05, "square", 0.03);
   },
   bow() {
-    if (!playSample("bow", 0.44, "shot")) beep(640, 0.07, "square", 0.04, 200);
+    if (!playSample("bow", 0.44, "shot", 55)) beep(640, 0.07, "square", 0.04, 200);
     window.clearTimeout(cockTimer);
     cockTimer = window.setTimeout(() => {
-      if (!playSample("cock", 0.26, "cock")) beep(420, 0.06, "square", 0.03);
+      if (!playSample("cock", 0.26, "cock", 40)) beep(420, 0.06, "square", 0.03);
     }, 260);
   },
   hit() {
     this.slash();
   },
   hurt() {
+    preempt(84, 240);
     beep(180, 0.16, "triangle", 0.06, -100);
   },
   pickup() {
+    preempt(30, 180);
     beep(520, 0.08, "square", 0.04);
     beep(780, 0.12, "square", 0.04);
   },
   dry() {
-    if (!playSample("empty", 0.32, "dry")) beep(90, 0.04, "square", 0.03);
+    if (!playSample("empty", 0.32, "dry", 50)) beep(90, 0.04, "square", 0.03);
   },
   die() {
+    preempt(100, 500);
     beep(200, 0.35, "sawtooth", 0.05, -150);
   },
   win() {
+    preempt(100, 700);
     beep(392, 0.12, "square", 0.04);
     setTimeout(() => beep(523, 0.12, "square", 0.04), 120);
     setTimeout(() => beep(659, 0.2, "square", 0.04), 240);
