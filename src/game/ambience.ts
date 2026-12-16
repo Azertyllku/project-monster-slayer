@@ -331,6 +331,12 @@ export const ambience = {
     stopAll();
   },
 
+  releaseMemory() {
+    this.stop();
+    cache = null;
+    ctx = null;
+  },
+
   setPaused(next: boolean) {
     if (next === paused) return;
     paused = next;

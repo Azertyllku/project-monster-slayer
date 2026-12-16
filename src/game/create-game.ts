@@ -1,4 +1,6 @@
 import Phaser from "phaser";
+import { releaseAudioMemory } from "@/game/audio";
+import { ambience } from "@/game/ambience";
 import { BootScene } from "@/game/scenes/BootScene";
 import { ManoirScene } from "@/game/scenes/ManoirScene";
 
@@ -22,6 +24,10 @@ export function createGame(parent: HTMLElement) {
     },
     input: { keyboard: true, mouse: true, touch: true, activePointers: 3 },
     scene: [BootScene, ManoirScene],
+  });
+  game.events.once("destroy", () => {
+    ambience.releaseMemory();
+    releaseAudioMemory();
   });
   return game;
 }

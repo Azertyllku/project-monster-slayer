@@ -282,6 +282,21 @@ export function releaseSfx() {
   breathAt = 0;
 }
 
+export function releaseAudioMemory() {
+  releaseSfx();
+  weaponBank = null;
+  weaponLoad = null;
+  if (mix) {
+    mix.music.disconnect();
+    mix.sfx.disconnect();
+    mix.master.disconnect();
+    mix = null;
+  }
+  const old = ctx;
+  ctx = null;
+  void old?.close();
+}
+
 function playSample(id: WeaponClip, level: number, slot: string, priority: number) {
   if (volumeScale() === 0) return true;
   const buffer = weaponBank?.get(id);

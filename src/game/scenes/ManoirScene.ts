@@ -216,6 +216,11 @@ export class ManoirScene extends Phaser.Scene {
     this.events.once("shutdown", () => {
       ambience.stop();
       releaseSfx();
+      this.foes.length = 0;
+      this.pickups.length = 0;
+      this.exitBodies.length = 0;
+      this.exitZones.length = 0;
+      this.tweens.killAll();
     });
   }
 
