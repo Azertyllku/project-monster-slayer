@@ -21,6 +21,9 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet("bolt", `${base}assets/bolt.png`, sheet(128, 128));
     this.load.spritesheet("slash", `${base}assets/slash.png`, sheet(128, 128));
     this.load.image("sword", `${base}assets/sword.png`);
+    this.load.image("shadow", `${base}assets/shadow.png`);
+    this.load.image("glow", `${base}assets/glow.png`);
+    this.load.bitmapFont("pixel", `${base}assets/font.png`, `${base}assets/font.xml`);
   }
 
   create() {

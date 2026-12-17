@@ -49,7 +49,7 @@ export class ManoirScene extends Phaser.Scene {
   private didHit = false;
   private vx = 0;
   private vy = 0;
-  private shadow!: Phaser.GameObjects.Ellipse;
+  private shadow!: Phaser.GameObjects.Image;
   private quarters = MAX_Q;
   private iframes = 0;
   private weapon: Weapon = "sword";
@@ -58,9 +58,9 @@ export class ManoirScene extends Phaser.Scene {
   private mode: Mode = "play";
   private hearts: Phaser.GameObjects.Image[] = [];
   private weaponIcon!: Phaser.GameObjects.Image;
-  private hudText!: Phaser.GameObjects.Text;
+  private hudText!: Phaser.GameObjects.BitmapText;
   private hudKey = "";
-  private toast!: Phaser.GameObjects.Text;
+  private toast!: Phaser.GameObjects.BitmapText;
   private overlay!: Phaser.GameObjects.Container;
   private startedAt = 0;
   private exitBodies: Phaser.Physics.Arcade.Sprite[] = [];
@@ -70,8 +70,8 @@ export class ManoirScene extends Phaser.Scene {
   private stickPointer = -1;
   private stick = { ox: 0, oy: 0, x: 0, y: 0 };
   private showTouch = false;
-  private attackBtn!: Phaser.GameObjects.Arc;
-  private weaponBtn!: Phaser.GameObjects.Arc;
+  private attackBtn!: Phaser.GameObjects.Rectangle;
+  private weaponBtn!: Phaser.GameObjects.Rectangle;
   private monstersLeft = 0;
   private monstersTotal = 0;
   private edge = new Set<string>();
@@ -167,12 +167,12 @@ export class ManoirScene extends Phaser.Scene {
     this.addVignette();
 
     this.player = this.physics.add.sprite(spawnX, spawnY, "hero-walk", 0);
-    this.player.setScale(0.76);
+    this.player.setScale(1);
     this.player.setOrigin(0.5, 0.84);
-    this.fitBody(this.player, 96, 26, 16);
+    this.fitBody(this.player, 96, 18, 14);
     this.player.setCollideWorldBounds(true);
     this.player.setDepth(spawnY);
-    this.shadow = this.add.ellipse(spawnX, spawnY + 4, 26, 9, 0x000000, 0.5);
+    this.shadow = this.add.image(spawnX, spawnY + 2, "shadow");
     this.shadow.setDepth(spawnY - 1);
 
     for (const sprite of this.pickups) {
@@ -388,7 +388,7 @@ export class ManoirScene extends Phaser.Scene {
     ) as Phaser.Physics.Arcade.Sprite | null;
     if (!bolt) return;
     bolt.enableBody(true, this.player.x + dir.x * 16, this.player.y + dir.y * 8, true, true);
-    bolt.setScale(0.28);
+    bolt.setScale(0.25);
     bolt.play("bolt-spin");
     bolt.setRotation(Math.atan2(dir.y, dir.x));
     const body = bolt.body as Phaser.Physics.Arcade.Body;
@@ -410,7 +410,7 @@ export class ManoirScene extends Phaser.Scene {
     const slash = this.slashes.get(hx, hy, "slash") as Phaser.GameObjects.Sprite | null;
     if (slash) {
       slash.setActive(true).setVisible(true);
-      slash.setScale(0.4);
+      slash.setScale(0.5);
       slash.setRotation(Math.atan2(dir.y, dir.x));
       slash.play("slash-play");
       slash.setDepth(hy + 2);
@@ -459,9 +459,9 @@ export class ManoirScene extends Phaser.Scene {
       kind,
       0,
     );
-    sprite.setScale(kind === "wolf" ? 0.68 : 0.58);
+    sprite.setScale(1);
     sprite.setOrigin(0.5, kind === "ghost" ? 0.68 : 0.84);
-    this.fitBody(sprite, 96, kind === "wolf" ? 30 : 24, kind === "wolf" ? 18 : 16);
+    this.fitBody(sprite, 96, kind === "wolf" ? 22 : 18, kind === "wolf" ? 16 : 14);
     sprite.setCollideWorldBounds(true);
     sprite.play(`${kind}-down`);
     this.foes.push({
@@ -485,8 +485,8 @@ export class ManoirScene extends Phaser.Scene {
       foe.hurt = Math.max(0, foe.hurt - dt);
       foe.cooldown = Math.max(0, foe.cooldown - dt);
       if (Math.abs(foe.sprite.depth - foe.sprite.y) > 0.5) foe.sprite.setDepth(foe.sprite.y);
-      const base = foe.kind === "wolf" ? 0.68 : 0.58;
-      const bob = foe.kind === "ghost" ? 1 + Math.sin(this.time.now / 240 + foe.sprite.x) * 0.045 : 1;
+      const base = 1;
+      const bob = 1;
       const tint = foe.hurt > 0 ? 0xffb4b4 : foe.attack === "windup" ? 0xffe2b0 : 0;
       if (foe.sprite.getData("tint") !== tint) {
         foe.sprite.setData("tint", tint);
@@ -509,7 +509,7 @@ export class ManoirScene extends Phaser.Scene {
       if (foe.attack === "windup") {
         foe.attackT -= dt;
         foe.sprite.setVelocity(0, 0);
-        paint(base * 1.08, base * bob * 0.94);
+        paint(base, base);
         foe.facing = dominantDir(dx, dy, foe.facing);
         const key = `${foe.kind}-atk-${DIR_NAME[foe.facing]}`;
         if (foe.sprite.anims.currentAnim?.key !== key) foe.sprite.play(key);
@@ -526,7 +526,7 @@ export class ManoirScene extends Phaser.Scene {
 
       if (foe.attack === "strike") {
         foe.attackT -= dt;
-        paint(base * 1.04, base * bob);
+        paint(base, base);
         if (foe.attackT <= 0) {
           foe.attack = "recover";
           foe.attackT = foe.kind === "wolf" ? 280 : 360;
@@ -648,7 +648,7 @@ export class ManoirScene extends Phaser.Scene {
     const key = kind === "heart" ? "hearts" : kind === "ammo" ? "bolt" : "props";
     const frame = kind === "bow" ? 3 : 0;
     const sprite = this.physics.add.sprite(x, y - 4, key, frame);
-    sprite.setScale(kind === "heart" ? 0.2 : kind === "ammo" ? 0.26 : 0.34);
+    sprite.setScale(0.25);
     sprite.setImmovable(true);
     const body = sprite.body as Phaser.Physics.Arcade.Body;
     body.setAllowGravity(false);
@@ -697,20 +697,19 @@ export class ManoirScene extends Phaser.Scene {
       const cx = cell.x * TILE + TILE / 2;
       const cy = cell.y * TILE + TILE / 2;
       const candle = this.add.image(cx, cy - 2, "props", 0);
-      candle.setScale(0.42);
+      candle.setScale(0.5);
       candle.setOrigin(0.5, 0.92);
       candle.setDepth(cy);
-      const light = this.add.circle(cx, cy, 42, 0xffb15a, 0.16);
+      const light = this.add.image(cx, cy, "glow");
       light.setBlendMode(Phaser.BlendModes.ADD);
       light.setDepth(2);
       this.tweens.add({
         targets: light,
-        alpha: 0.05,
-        scale: 0.86,
+        alpha: 0.35,
         duration: 620 + n * 70,
         yoyo: true,
         repeat: -1,
-        ease: "Sine.easeInOut",
+        ease: "Linear",
       });
       n += 1;
     }
@@ -763,26 +762,15 @@ export class ManoirScene extends Phaser.Scene {
 
   private buildHud() {
     for (let i = 0; i < 3; i++) {
-      const heart = this.add.image(18 + i * 22, 16, "hearts", 0).setScrollFactor(0).setScale(0.16).setDepth(5000).setOrigin(0, 0);
+      const heart = this.add.image(8 + i * 34, 6, "hearts", 0).setScrollFactor(0).setScale(0.25).setDepth(5000).setOrigin(0, 0);
       this.hearts.push(heart);
     }
-    this.weaponIcon = this.add.image(16, 40, "sword").setScrollFactor(0).setScale(0.7).setDepth(5000).setOrigin(0, 0);
-    this.hudText = this.add
-      .text(40, 42, "", {
-        fontFamily: "Courier New, monospace",
-        fontSize: "11px",
-        color: "#f3e6d0",
-      })
-      .setScrollFactor(0)
-      .setDepth(5000);
+    this.weaponIcon = this.add.image(8, 42, "sword").setScrollFactor(0).setScale(1).setDepth(5000).setOrigin(0, 0);
+    this.hudText = this.add.bitmapText(44, 50, "pixel", "", 16).setScrollFactor(0).setDepth(5000);
     this.toast = this.add
-      .text(240, 248, "", {
-        fontFamily: "Courier New, monospace",
-        fontSize: "11px",
-        color: "#e2b15a",
-        align: "center",
-      })
+      .bitmapText(240, 246, "pixel", "", 16)
       .setOrigin(0.5, 1)
+      .setTint(0xe2b15a)
       .setScrollFactor(0)
       .setDepth(5000);
     this.overlay = this.add.container(0, 0).setDepth(6000).setScrollFactor(0);
@@ -798,9 +786,9 @@ export class ManoirScene extends Phaser.Scene {
       this.hearts[i]?.setFrame(frame);
     }
     if (this.weapon === "bow") {
-      this.weaponIcon.setTexture("props", 3).setScale(0.16);
+      this.weaponIcon.setTexture("props", 3).setScale(0.25);
     } else {
-      this.weaponIcon.setTexture("sword").setScale(0.7);
+      this.weaponIcon.setTexture("sword").setScale(1);
     }
     const label = this.weapon === "bow" ? `Arbalète ${this.ammo}` : "Épée";
     const pause = this.mode === "paused" ? "  · pause" : "";
@@ -823,26 +811,10 @@ export class ManoirScene extends Phaser.Scene {
     this.showTouch =
       window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 760;
     if (!this.showTouch) return;
-    this.attackBtn = this.add.circle(430, 210, 26, 0x6e1d2a, 0.85).setScrollFactor(0).setDepth(5500);
-    this.add
-      .text(430, 210, "ATK", {
-        fontFamily: "Courier New, monospace",
-        fontSize: "11px",
-        color: "#f3e6d0",
-      })
-      .setOrigin(0.5)
-      .setScrollFactor(0)
-      .setDepth(5501);
-    this.weaponBtn = this.add.circle(360, 222, 22, 0x2a242c, 0.9).setScrollFactor(0).setDepth(5500);
-    this.add
-      .text(360, 222, "ARM", {
-        fontFamily: "Courier New, monospace",
-        fontSize: "10px",
-        color: "#e2b15a",
-      })
-      .setOrigin(0.5)
-      .setScrollFactor(0)
-      .setDepth(5501);
+    this.attackBtn = this.add.rectangle(430, 210, 56, 28, 0x3a1218).setStrokeStyle(2, 0xe2b15a).setScrollFactor(0).setDepth(5500);
+    this.add.bitmapText(430, 210, "pixel", "ATK", 16).setOrigin(0.5).setScrollFactor(0).setDepth(5501);
+    this.weaponBtn = this.add.rectangle(360, 222, 52, 24, 0x1a1214).setStrokeStyle(2, 0xa68448).setScrollFactor(0).setDepth(5500);
+    this.add.bitmapText(360, 222, "pixel", "ARM", 16).setOrigin(0.5).setScrollFactor(0).setDepth(5501);
 
     this.input.on("pointerdown", (p: Phaser.Input.Pointer) => {
       if (this.mode !== "play") return;
@@ -943,16 +915,8 @@ export class ManoirScene extends Phaser.Scene {
       this.mode === "paused"
         ? "Échap pour reprendre"
         : "Touchez ou cliquez pour recommencer";
-    const t = this.add.text(240, 110, title, {
-      fontFamily: "Palatino, Georgia, serif",
-      fontSize: "28px",
-      color: "#f3e6d0",
-    }).setOrigin(0.5);
-    const s = this.add.text(240, 150, sub, {
-      fontFamily: "Courier New, monospace",
-      fontSize: "12px",
-      color: "#e2b15a",
-    }).setOrigin(0.5);
+    const t = this.add.bitmapText(240, 108, "pixel", title, 16).setOrigin(0.5);
+    const s = this.add.bitmapText(240, 140, "pixel", sub, 16).setOrigin(0.5).setTint(0xe2b15a);
     this.overlay.add([g, t, s]);
     this.overlay.setScrollFactor(0);
   }

@@ -5,39 +5,39 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Manoir du Chasseur</title>
     <style>
-      html, body { margin: 0; min-height: 100%; background: #050306; color: #f3e6d0; }
-      body { font-family: Palatino, Georgia, serif; }
-      .menu { position: relative; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; overflow: hidden; padding: 64px 24px 88px; background: radial-gradient(ellipse 55% 42% at 50% 42%, rgba(62, 28, 18, 0.45), transparent 68%), #050306; }
+      html, body { margin: 0; min-height: 100%; background: #08040a; color: #f3e6d0; }
+      body { font-family: sans-serif; }
+      .menu { position: relative; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; overflow: hidden; padding: 64px 24px 88px; background: linear-gradient(#1a100e 2px, transparent 2px), linear-gradient(90deg, #1a100e 2px, transparent 2px), #08040a; background-size: 16px 16px, 16px 16px, auto; box-shadow: inset 0 0 0 12px #050306, inset 0 0 0 16px #1a100e; }
       .veil, .fog, .candle, .motes { position: absolute; pointer-events: none; }
-      .veil { inset: 0; background: radial-gradient(ellipse 70% 64% at 50% 46%, transparent 30%, #050306 78%); }
-      .fog { inset: -15% -20%; background: radial-gradient(ellipse 28% 16% at 30% 72%, rgba(243, 230, 208, 0.06), transparent 70%), radial-gradient(ellipse 24% 14% at 68% 64%, rgba(226, 177, 90, 0.05), transparent 70%); animation: drift 16s ease-in-out infinite alternate; }
-      .candle { width: 180px; height: 280px; bottom: 8%; border-radius: 50%; background: radial-gradient(circle, rgba(226, 140, 60, 0.28), transparent 68%); filter: blur(2px); animation: flicker 3.4s ease-in-out infinite; }
-      .candle.left { left: 6%; }
-      .candle.right { right: 6%; animation-delay: -1.6s; }
-      .motes i { position: absolute; width: 2px; height: 2px; background: #e2b15a; opacity: 0.35; animation: rise 11s linear infinite; }
+      .veil { inset: 0; box-shadow: inset 0 0 0 28px #050306; }
+      .fog { inset: 0; background: linear-gradient(#2a1814 4px, transparent 4px) 12% 70% / 48px 4px no-repeat, linear-gradient(#3a241c 4px, transparent 4px) 70% 62% / 64px 4px no-repeat; animation: drift 16s steps(8, end) infinite alternate; }
+      .candle { width: 4px; height: 4px; bottom: 16%; border-radius: 0; background: #fff2c8; box-shadow: 0 4px 0 #e28c3c, 0 8px 0 #c45a28, -4px 12px 0 #e2b15a, 0 12px 0 #f0dfb8, 4px 12px 0 #e2b15a, -8px 16px 0 #3a241c, -4px 16px 0 #5a3828, 0 16px 0 #3a241c, 4px 16px 0 #5a3828, 8px 16px 0 #3a241c, 0 20px 0 #2a1814, 0 24px 0 #2a1814, 0 28px 0 #1a100e, 0 32px 0 #1a100e; animation: flicker 1.2s steps(2, end) infinite; }
+      .candle.left { left: 12%; }
+      .candle.right { right: 12%; animation-delay: -0.6s; }
+      .motes i { position: absolute; width: 2px; height: 2px; background: #e2b15a; opacity: 0.35; animation: rise 11s steps(20, end) infinite; }
       .motes i:nth-child(1) { left: 18%; bottom: 10%; }
       .motes i:nth-child(2) { left: 46%; bottom: 0; animation-duration: 9s; animation-delay: -3s; }
       .motes i:nth-child(3) { left: 72%; bottom: 14%; animation-duration: 15s; animation-delay: -6s; }
       .motes i:nth-child(4) { left: 84%; bottom: 4%; animation-duration: 12s; animation-delay: -2s; }
       .crest { position: relative; z-index: 1; text-align: center; }
-      .kicker { margin: 0 0 14px; letter-spacing: 0.42em; text-transform: uppercase; font-size: 11px; color: #a68448; font-family: "Courier New", monospace; }
-      h1 { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; font-weight: 500; font-size: clamp(52px, 8vw, 92px); line-height: 0.86; letter-spacing: 0.04em; color: #f0dfb8; text-shadow: 0 0 28px rgba(226, 177, 90, 0.28); }
-      .ornament { display: block; width: 92px; height: 9px; background: linear-gradient(#c6a15a, #c6a15a) center / 100% 1px no-repeat, linear-gradient(135deg, transparent 46%, #e2b15a 46% 54%, transparent 54%) center / 9px 9px no-repeat; }
-      .screen-label { position: relative; z-index: 1; margin: 0; letter-spacing: 0.32em; text-transform: uppercase; font-size: 13px; color: #e2b15a; }
-      .menu-list { position: relative; z-index: 1; display: flex; flex-direction: column; min-width: min(320px, 86vw); gap: 2px; }
-      .row { display: flex; justify-content: space-between; align-items: center; gap: 24px; border: 0; background: transparent; color: #6e6258; font: 18px Palatino, Georgia, serif; letter-spacing: 0.22em; text-transform: uppercase; padding: 8px 8px 8px 22px; text-align: left; cursor: pointer; }
-      .row.on { color: #f4e7cf; background: linear-gradient(90deg, rgba(226, 177, 90, 0.16), transparent 80%); box-shadow: inset 2px 0 0 #e2b15a; }
-      .value { letter-spacing: 0.08em; font-size: 14px; color: #e2b15a; }
-      .pad { position: relative; z-index: 1; list-style: none; margin: 0; padding: 0; min-width: min(360px, 88vw); }
-      .pad li { display: flex; justify-content: space-between; gap: 18px; padding: 7px 0; border-bottom: 1px solid rgba(226, 177, 90, 0.18); color: #d9cbb8; font-family: "Courier New", monospace; font-size: 13px; }
-      .menu-foot { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; display: flex; justify-content: space-between; gap: 16px; padding: 16px 28px 20px; border-top: 1px solid rgba(226, 177, 90, 0.2); color: #b7a48a; font-family: "Courier New", monospace; font-size: 12px; }
-      .keys { color: #6e6258; }
-      #game-root { width: 100%; height: 100dvh; touch-action: none; }
-      #game-root canvas { image-rendering: pixelated; }
+      .kicker { margin: 0 0 14px; }
+      h1 { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+      .ornament { display: block; width: 96px; height: 8px; background: linear-gradient(#e2b15a, #e2b15a) center / 96px 2px no-repeat, linear-gradient(#e2b15a, #e2b15a) center / 8px 8px no-repeat; }
+      .screen-label { position: relative; z-index: 1; margin: 0; min-height: 32px; }
+      .menu-list { position: relative; z-index: 1; display: flex; flex-direction: column; min-width: min(360px, 86vw); gap: 2px; }
+      .row { display: flex; justify-content: space-between; align-items: center; gap: 24px; border: 0; background: transparent; padding: 8px 8px 8px 16px; text-align: left; cursor: pointer; }
+      .row.on { background: #140c10; box-shadow: inset 4px 0 0 #e2b15a; }
+      .pixel-line { display: inline-flex; align-items: flex-end; }
+      .pixel-line i { display: block; flex: none; }
+      .pad { position: relative; z-index: 1; list-style: none; margin: 0; padding: 0; min-width: min(420px, 88vw); }
+      .pad li { display: flex; justify-content: space-between; gap: 18px; padding: 8px 0; border-bottom: 2px solid #3a2a1c; }
+      .menu-foot { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; display: flex; justify-content: space-between; gap: 16px; padding: 16px 28px 20px; border-top: 2px solid #3a2a1c; }
+      #game-root { width: 100%; height: 100dvh; touch-action: none; background: #10080c; }
+      #game-root canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
       @keyframes drift { from { transform: translate3d(-2%, 0, 0); } to { transform: translate3d(3%, -2%, 0); } }
-      @keyframes flicker { 0%, 100% { opacity: 0.55; } 45% { opacity: 0.9; } 70% { opacity: 0.4; } }
+      @keyframes flicker { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
       @keyframes rise { from { transform: translateY(0); opacity: 0; } 15% { opacity: 0.45; } to { transform: translateY(-70vh); opacity: 0; } }
-      @media (max-width: 640px) { h1 { font-size: 46px; } .menu-foot { flex-direction: column; } }
+      @media (max-width: 640px) { .menu-foot { flex-direction: column; } }
       @media (prefers-reduced-motion: reduce) { .fog, .candle, .motes i { animation: none; } }
     </style>
   </head>
@@ -49,14 +49,14 @@
       <div class="candle right"></div>
       <div class="motes" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
       <header class="crest">
-        <p class="kicker">Action · vue du dessus</p>
-        <h1>Manoir<span class="ornament"></span>du Chasseur</h1>
+        <p class="kicker"></p>
+        <h1><span id="title-a"></span><span class="ornament"></span><span id="title-b"></span></h1>
       </header>
       <p class="screen-label" id="screen-label" hidden>Options</p>
       <ul class="pad" id="pad" hidden>
-        <li><span>ZQSD ou flèches</span><span>Marcher</span></li>
-        <li><span>Espace</span><span>Attaquer</span></li>
-        <li><span>E · 1 · 2</span><span>Changer d'arme</span></li>
+        <li><span data-px="ZQSD OU FLECHES" data-c="#f3e6d0"></span><span data-px="MARCHER" data-c="#e2b15a"></span></li>
+        <li><span data-px="ESPACE" data-c="#f3e6d0"></span><span data-px="ATTAQUER" data-c="#e2b15a"></span></li>
+        <li><span data-px="E  1  2" data-c="#f3e6d0"></span><span data-px="CHANGER D'ARME" data-c="#e2b15a"></span></li>
       </ul>
       <nav class="menu-list" id="menu-list" aria-label="Menu"></nav>
       <footer class="menu-foot">
